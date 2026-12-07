@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# ===== 隐私护盾 - 开机拦截主服务 =====
-# 流程：等待开机 -> 检测防火墙 -> 循环拦截目标组件出站 + 限制采集权限 + 采样统计
+# ===== 隐私护盾 - 主服务（快速自愈 + 自适应采样）=====
+# 流程：等开机 -> 检测后端 -> 5s 快速校验规则 -> 60s 完整对齐 -> 自适应采样
 
 MODDIR=${0%/*}
 LOG_TAG="PrivacyShield"
@@ -12,14 +12,15 @@ SNAP="$STATS_DIR/snap"
 TOTALS="$STATS_DIR/totals"
 SAMPLES="$STATS_DIR/samples.csv"
 SINCE="$STATS_DIR/since"
+UIDS="$STATS_DIR/uids"
+HEALTH="$STATS_DIR/health"
 
 . "$MODDIR/common/config.sh"
 . "$MODDIR/common/firewall.sh"
 
 ps_log() { /system/bin/log -t "$LOG_TAG" "$1" 2>/dev/null; }
 
-# ===== 单实例保护 =====
-# 已有实例在跑就退出，避免两个采样器把计数翻倍
+# ---------- 单实例锁 ----------
 LOCKED=0
 if [ -f "$PIDFILE" ]; then
   _op=$(cat "$PIDFILE" 2>/dev/null)
@@ -32,8 +33,6 @@ if [ -f "$PIDFILE" ]; then
 fi
 echo $$ > "$PIDFILE" 2>/dev/null
 LOCKED=1
-
-# 只有持有锁的实例才清理 pidfile（早期版本无条件删除，导致锁失效）
 cleanup_pidfile() {
   if [ "$LOCKED" = "1" ]; then
     _cur=$(cat "$PIDFILE" 2>/dev/null)
@@ -42,6 +41,21 @@ cleanup_pidfile() {
 }
 trap 'cleanup_pidfile' EXIT
 trap 'exit 0' INT TERM HUP
+
+# ---------- 数据目录（写不进就降级）----------
+stats_init() {
+  mkdir -p "$STATS_DIR" 2>/dev/null
+  if ! touch "$STATS_DIR/.w" 2>/dev/null; then
+    STATS_DIR="/data/local/tmp/ps-stats"
+    mkdir -p "$STATS_DIR" 2>/dev/null
+    SNAP="$STATS_DIR/snap"; TOTALS="$STATS_DIR/totals"
+    SAMPLES="$STATS_DIR/samples.csv"; SINCE="$STATS_DIR/since"
+    UIDS="$STATS_DIR/uids"; HEALTH="$STATS_DIR/health"
+    ps_log "模块目录不可写，统计降级到 $STATS_DIR"
+  else
+    rm -f "$STATS_DIR/.w"
+  fi
+}
 
 add_count() {
   c=0
@@ -54,13 +68,11 @@ add_count() {
 wait_boot() {
   i=0
   while [ "$(getprop sys.boot_completed)" != "1" ] && [ $i -lt 120 ]; do
-    sleep 1
-    i=$((i + 1))
+    sleep 1; i=$((i + 1))
   done
   sleep 8
 }
 
-# 读取某 UID 在 REJECT 规则上的 "包数 字节" 计数
 ps_cnt4() { iptables  -L OUTPUT -n -v 2>/dev/null | awk -v u="UID match $1 " 'index($0,u)>0 && index($0,"REJECT")>0 {print $1" "$2; exit}'; }
 ps_cnt6() { ip6tables -L OUTPUT -n -v 2>/dev/null | awk -v u="UID match $1 " 'index($0,u)>0 && index($0,"REJECT")>0 {print $1" "$2; exit}'; }
 
@@ -77,92 +89,157 @@ ps_upd_totals() {
   fi
 }
 
-# 采样：把 iptables 计数器相对上一次的增量落盘（规则重建归零时自动回退）
+# 采样；返回 0 = 本轮有流量（用于自适应间隔）
 sample_stats() {
-  mkdir -p "$STATS_DIR" 2>/dev/null
   [ -f "$SINCE" ] || date +%s > "$SINCE" 2>/dev/null
   now=$(date +%s 2>/dev/null)
-  [ -z "$now" ] && return
+  [ -z "$now" ] && return 1
   new="$SNAP.new"
   : > "$new" 2>/dev/null
-  for pkg in $TARGET_PACKAGES; do
-    uid=$(ps_get_uid "$pkg")
+  active=1
+  while read -r pkg uid; do
     case "$uid" in ''|*[!0-9]*) continue ;; esac
-
     a=$(ps_cnt4 "$uid"); set -- $a; p4=${1:-0}; y4=${2:-0}
     b=$(ps_cnt6 "$uid"); set -- $b; p6=${1:-0}; y6=${2:-0}
     echo "$uid $p4 $y4 $p6 $y6" >> "$new"
-
     curp=$((p4 + p6)); cury=$((y4 + y6))
     prev=$(grep -m1 "^$uid " "$SNAP" 2>/dev/null)
     if [ -n "$prev" ]; then
       set -- $prev
       q4=${2:-0}; z4=${3:-0}; q6=${4:-0}; z6=${5:-0}
-      dp=$((curp - q4 - q6))
-      db=$((cury - z4 - z6))
+      dp=$((curp - q4 - q6)); db=$((cury - z4 - z6))
       [ "$dp" -lt 0 ] && dp=$curp
       [ "$db" -lt 0 ] && db=$cury
     else
-      dp=$curp; db=$cury
+      # 首次见到该 UID
+      if [ "$COUNT_FROM_ZERO" = "1" ]; then
+        dp=0; db=0
+      else
+        dp=$curp; db=$cury
+      fi
     fi
-
     if [ "$dp" -gt 0 ] || [ "$db" -gt 0 ]; then
       echo "$now,$uid,$dp,$db" >> "$SAMPLES" 2>/dev/null
       ps_upd_totals "$uid" "$dp" "$db"
+      active=0
     fi
-  done
+  done < "$UIDS"
   mv "$new" "$SNAP" 2>/dev/null
 
   n=$(wc -l < "$SAMPLES" 2>/dev/null)
   case "$n" in ''|*[!0-9]*) n=0 ;; esac
-  if [ "$n" -gt 20000 ]; then
-    tail -15000 "$SAMPLES" > "$SAMPLES.tmp" 2>/dev/null && mv "$SAMPLES.tmp" "$SAMPLES"
-  fi
+  [ "$n" -gt 20000 ] && { tail -15000 "$SAMPLES" > "$SAMPLES.tmp" 2>/dev/null && mv "$SAMPLES.tmp" "$SAMPLES"; }
+  return $active
 }
 
-wait_boot
-ps_fw_detect
-ps_log "防火墙后端: $PS_FW, 守护间隔: ${GUARD_INTERVAL}s, pid=$$"
+health_write() {
+  printf 'last_ok=%s\nlast_fix=%s\nmissing_since=%s\nstats_dir=%s\n' \
+    "$LAST_OK" "$LAST_FIX" "$MISSING_SINCE" "$STATS_DIR" > "$HEALTH" 2>/dev/null
+}
 
-apply_once() {
+# ---------- 完整对齐（60s）：安装状态 / UID / 规则 / appops / 禁用 ----------
+apply_full() {
+  : > "$UIDS.new"
+  missing=0
   for pkg in $TARGET_PACKAGES; do
     if ! pm path "$pkg" >/dev/null 2>&1; then
       ps_log "跳过(未安装): $pkg"
       continue
     fi
-
     uid=$(ps_get_uid "$pkg")
-    if [ -n "$uid" ]; then
-      if [ "$PS_FW" != "none" ]; then
-        ps_block_uid "$uid"
-        rc=$?
-        if [ "$rc" = "0" ]; then
-          add_count
-          ps_log "已拦截出站: $pkg (uid=$uid) 累计=$(cat "$COUNT_FILE" 2>/dev/null)"
-        elif [ "$rc" = "2" ]; then
-          ps_log "规则已存在: $pkg (uid=$uid)"
-        elif [ "$rc" = "3" ]; then
-          ps_log "跳过(共享系统UID): $pkg (uid=$uid)"
-        else
-          ps_log "拦截失败: $pkg (uid=$uid)"
-        fi
+    case "$uid" in ''|*[!0-9]*) ps_log "无法获取UID: $pkg"; continue ;; esac
+    echo "$pkg $uid" >> "$UIDS.new"
+
+    if [ "$PS_FW" != "none" ]; then
+      ps_block_uid "$uid"
+      rc=$?
+      if [ "$rc" = "0" ]; then
+        add_count
+        ps_log "已拦截: $pkg (uid=$uid)"
+      elif [ "$rc" = "1" ]; then
+        ps_log "拦截失败: $pkg (uid=$uid)"; missing=1
+      elif [ "$rc" = "3" ]; then
+        ps_log "跳过(共享系统UID): $pkg (uid=$uid)"
       fi
-    else
-      ps_log "无法获取UID: $pkg"
     fi
-
     [ "$RESTRICT_APPOPS" = "1" ] && ps_restrict_appops "$pkg"
-
     if [ "$HARD_DISABLE" = "1" ]; then
       pm disable-user --user 0 "$pkg" >/dev/null 2>&1 && ps_log "已禁用: $pkg"
     fi
   done
+  mv "$UIDS.new" "$UIDS" 2>/dev/null
+  ps_hosts_apply
+  return $missing
 }
 
-apply_once
+# ---------- 快速自愈（5s）：只校验 REJECT 是否还在 ----------
+fast_check() {
+  now=$(date +%s 2>/dev/null)
+  [ -z "$now" ] && return
+  missing=0
+  while read -r pkg uid; do
+    case "$uid" in ''|*[!0-9]*) continue ;; esac
+    [ "$uid" -lt "$GUARD_UID_MIN" ] && continue
+    if ! ps_rule_present "$uid"; then
+      missing=1
+      ps_block_uid "$uid" >/dev/null 2>&1
+      ps_log "自愈补规则: $pkg (uid=$uid)"
+      LAST_FIX=$(date +%s 2>/dev/null)
+    fi
+  done < "$UIDS"
+  if [ "$missing" = "0" ]; then
+    LAST_OK=$now
+    MISSING_SINCE=0
+  else
+    [ "$MISSING_SINCE" = "0" ] && MISSING_SINCE=$now
+  fi
+  health_write
+}
+
+wait_boot
+stats_init
+ps_fw_detect
+ps_log "启动 pid=$$ 后端=$PS_FW 快检=${FAST_CHECK_INTERVAL}s 采样=${ACTIVE_SAMPLE_INTERVAL}/${IDLE_SAMPLE_INTERVAL}s"
+
+# 拦截范围（BLOCK_PORTS）变更时先清掉旧规则，避免新旧形态并存
+if true; then
+  _old_ports=$(cat "$STATS_DIR/ports" 2>/dev/null)
+  if [ "$_old_ports" != "$BLOCK_PORTS" ]; then
+    if [ -f "$UIDS" ]; then
+      while read -r _p _u; do ps_clean_uid "$_u"; done < "$UIDS"
+    fi
+    ps_log "拦截范围变更($_old_ports -> $BLOCK_PORTS)，已清理旧规则"
+  fi
+fi
+echo "$BLOCK_PORTS" > "$STATS_DIR/ports" 2>/dev/null
+
+LAST_OK=0; LAST_FIX=0; MISSING_SINCE=0
+apply_full
+[ -f "$UIDS" ] || : > "$UIDS"
 sample_stats
+
+now=$(date +%s 2>/dev/null); [ -z "$now" ] && now=0
+NEXT_FULL=$((now + GUARD_INTERVAL))
+NEXT_SAMPLE=$((now + ACTIVE_SAMPLE_INTERVAL))
+fast_check
+
 while true; do
-  sleep "$GUARD_INTERVAL"
-  apply_once
-  sample_stats
+  sleep "$FAST_CHECK_INTERVAL"
+  now=$(date +%s 2>/dev/null); [ -z "$now" ] && continue
+
+  fast_check
+
+  if [ "$now" -ge "$NEXT_FULL" ]; then
+    apply_full
+    NEXT_FULL=$((now + GUARD_INTERVAL))
+  fi
+
+  if [ "$now" -ge "$NEXT_SAMPLE" ]; then
+    sample_stats
+    if [ $? -eq 0 ]; then
+      NEXT_SAMPLE=$((now + ACTIVE_SAMPLE_INTERVAL))
+    else
+      NEXT_SAMPLE=$((now + IDLE_SAMPLE_INTERVAL))
+    fi
+  fi
 done
