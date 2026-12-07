@@ -1,76 +1,67 @@
 #!/system/bin/sh
 # ===== 隐私护盾 - WebUI 后端 API v3 =====
-# 用法：api.sh status | series | events | set <k> <v> | add <pkg> | remove <pkg> | reload | rules | logs
+# api.sh status | series [24h|7d|30d] | events | export | set k v | add pkg | remove pkg | reload | rules | logs
 
 MODDIR=${0%/*}
 MODDIR=${MODDIR%/common}
 CFG="$MODDIR/common/config.sh"
 [ -f "$CFG" ] && . "$CFG"
 
+. "$MODDIR/common/firewall.sh" 2>/dev/null
+
 STATS_DIR="$MODDIR/stats"
+HEALTH="$STATS_DIR/health"
 SAMPLES="$STATS_DIR/samples.csv"
 TOTALS="$STATS_DIR/totals"
 SINCE="$STATS_DIR/since"
 
-LAN4="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4"
-LAN6="fe80::/10 ff00::/8"
 GUARD_UID_MIN=10000
 
 jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
-get_uid() {
-  _pkg=$1
-  _uid=""
-  _line=$(dumpsys package "$_pkg" 2>/dev/null | grep -m1 "userId=")
-  [ -n "$_line" ] && _uid=$(echo "$_line" | sed 's/.*userId=\([0-9]*\).*/\1/')
-  if [ -z "$_uid" ]; then
-    _p=$(pm list packages -U "$_pkg" 2>/dev/null | head -1)
-    [ -n "$_p" ] && _uid=$(echo "$_p" | sed 's/.*uid://')
-  fi
-  echo "$_uid"
-}
-
 is_installed() { pm path "$1" >/dev/null 2>&1 && echo 1 || echo 0; }
-have4() { iptables  -C OUTPUT -m owner --uid-owner "$1" -j REJECT >/dev/null 2>&1 && echo 1 || echo 0; }
-have6() { ip6tables -C OUTPUT -m owner --uid-owner "$1" -j REJECT >/dev/null 2>&1 && echo 1 || echo 0; }
+have4() { iptables  -C OUTPUT -m owner --uid-owner "$1" $(ps_rule_spec) -j REJECT >/dev/null 2>&1 && echo 1 || echo 0; }
+have6() { ip6tables -C OUTPUT -m owner --uid-owner "$1" $(ps_rule_spec) -j REJECT >/dev/null 2>&1 && echo 1 || echo 0; }
 cur4() { iptables  -L OUTPUT -n -v 2>/dev/null | awk -v u="UID match $1 " 'index($0,u)>0 && index($0,"REJECT")>0 {print $1" "$2; exit}'; }
 cur6() { ip6tables -L OUTPUT -n -v 2>/dev/null | awk -v u="UID match $1 " 'index($0,u)>0 && index($0,"REJECT")>0 {print $1" "$2; exit}'; }
 
 svc_pid() { ps -A -o PID,ARGS 2>/dev/null | grep 'privacy_shield/servic[e].sh' | awk '{print $1}' | head -1; }
 
-fw_detect() {
-  if command -v iptables >/dev/null 2>&1 && iptables -L OUTPUT -n >/dev/null 2>&1; then echo iptables
-  elif command -v nft >/dev/null 2>&1; then echo nft
-  else echo none; fi
-}
-
-clean_uid() {
-  _u=$1
-  i=0; while [ $i -lt 20 ]; do iptables -D OUTPUT -m owner --uid-owner "$_u" -j REJECT 2>/dev/null || break; i=$((i+1)); done
-  for n in $LAN4; do iptables -D OUTPUT -m owner --uid-owner "$_u" -d "$n" -j ACCEPT 2>/dev/null; done
-  i=0; while [ $i -lt 20 ]; do ip6tables -D OUTPUT -m owner --uid-owner "$_u" -j REJECT 2>/dev/null || break; i=$((i+1)); done
-  for n in $LAN6; do ip6tables -D OUTPUT -m owner --uid-owner "$_u" -d "$n" -j ACCEPT 2>/dev/null; done
-}
+clean_uid() { ps_clean_uid "$1" 2>/dev/null; }
 
 do_reload() {
   _old=$(svc_pid)
-  [ -n "$_old" ] && kill "$_old" 2>/dev/null; [ -n "$_old" ] && sleep 1 && kill -9 "$_old" 2>/dev/null
+  [ -n "$_old" ] && kill "$_old" 2>/dev/null
+  [ -n "$_old" ] && sleep 1 && kill -9 "$_old" 2>/dev/null
   sleep 1
   setsid sh "$MODDIR/service.sh" >/dev/null 2>&1 &
 }
 
-# 时间窗汇总：$1 = 秒数，输出 "包数 字节"
-win_sum() {
-  if [ -s "$SAMPLES" ]; then
-    awk -F, -v n="$NOW" -v w="$1" '{t=$1+0; if(t>=n-w){p+=$3+0; b+=$4+0}} END{print p+0, b+0}' "$SAMPLES"
-  else
-    echo "0 0"
-  fi
+# 每个 UID 的：最后采样时间 / 近 24h 活跃分钟数
+uid_stats_map() {
+  [ -s "$SAMPLES" ] || return 0
+  awk -F, -v n="$1" '
+    { last[$2]=$1; k=$2" "int($1/60); if(!s[k]++){ if($1>=n-86400) c[$2]++ } }
+    END { for(u in last) printf "%s %s %s\n", u, last[u], c[u]+0 }
+  ' "$SAMPLES"
 }
 
-# ---------- status ----------
+load_health() {
+  HEALTH_LAST_OK=0; HEALTH_LAST_FIX=0; HEALTH_MISSING=0; HEALTH_DIR="$STATS_DIR"
+  [ -f "$HEALTH" ] || return 0
+  while IFS='=' read -r k v; do
+    case "$k" in
+      last_ok) HEALTH_LAST_OK=$v ;;
+      last_fix) HEALTH_LAST_FIX=$v ;;
+      missing_since) HEALTH_MISSING=$v ;;
+      stats_dir) HEALTH_DIR=$v ;;
+    esac
+  done < "$HEALTH"
+}
+
 cmd_status() {
   NOW=$(date +%s 2>/dev/null); case "$NOW" in ''|*[!0-9]*) NOW=0 ;; esac
+  load_health
 
   cnt=0; [ -f "$MODDIR/count" ] && cnt=$(cat "$MODDIR/count" 2>/dev/null)
   case "$cnt" in ''|*[!0-9]*) cnt=0 ;; esac
@@ -83,83 +74,145 @@ cmd_status() {
     totp=${1:-0}; totb=${2:-0}
   fi
 
+  win_sum() {
+    if [ -s "$SAMPLES" ]; then
+      awk -F, -v n="$NOW" -v w="$1" '{t=$1+0; if(t>=n-w){p+=$3+0; b+=$4+0}} END{print p+0, b+0}' "$SAMPLES"
+    else
+      echo "0 0"
+    fi
+  }
   set -- $(win_sum 600);  w10p=$1; w10b=$2
   set -- $(win_sum 3600); w60p=$1; w60b=$2
 
+  MAP=$(uid_stats_map "$NOW")
+
   pid=$(svc_pid)
   [ -n "$pid" ] && pidjson="\"$pid\"" || pidjson="null"
-  fw=$(fw_detect)
+  ps_fw_detect >/dev/null 2>&1; fw="$PS_FW"
 
   t=""; sep=""
   for pkg in $TARGET_PACKAGES; do
-    u=$(get_uid "$pkg"); inst=$(is_installed "$pkg")
-    guard=0; r4=0; r6=0; cp=0; cb=0; ap=0; ab=0
+    u=$(ps_get_uid "$pkg"); inst=$(is_installed "$pkg")
+    guard=0; r4=0; r6=0; cp=0; cb=0; ap=0; ab=0; lt=0; am=0
     case "$u" in ''|*[!0-9]*) ;; *)
-      if [ "$u" -lt "$GUARD_UID_MIN" ]; then guard=1; fi
+      [ "$u" -lt "$GUARD_UID_MIN" ] && guard=1
       r4=$(have4 "$u"); r6=$(have6 "$u")
       a=$(cur4 "$u"); set -- $a; p4=${1:-0}; y4=${2:-0}
       b=$(cur6 "$u"); set -- $b; p6=${1:-0}; y6=${2:-0}
       cp=$((p4 + p6)); cb=$((y4 + y6))
       line=$(grep -m1 "^$u " "$TOTALS" 2>/dev/null)
-      if [ -n "$line" ]; then
-        ap=$(echo "$line" | awk '{print $2+0}')
-        ab=$(echo "$line" | awk '{print $3+0}')
-      fi
+      [ -n "$line" ] && { ap=$(echo "$line" | awk '{print $2+0}'); ab=$(echo "$line" | awk '{print $3+0}'); }
+      ml=$(echo "$MAP" | grep -m1 "^$u ")
+      [ -n "$ml" ] && { lt=$(echo "$ml" | awk '{print $2}'); am=$(echo "$ml" | awk '{print $3}'); }
       ;;
     esac
-    t="$t$sep{\"pkg\":\"$(jesc "$pkg")\",\"uid\":\"$u\",\"installed\":$inst,\"guard\":$guard,\"rule4\":$r4,\"rule6\":$r6,\"cur_pkts\":$cp,\"cur_bytes\":$cb,\"acc_pkts\":$ap,\"acc_bytes\":$ab}"
+    t="$t$sep{\"pkg\":\"$(jesc "$pkg")\",\"uid\":\"$u\",\"installed\":$inst,\"guard\":$guard,\"rule4\":$r4,\"rule6\":$r6,\"cur_pkts\":$cp,\"cur_bytes\":$cb,\"acc_pkts\":$ap,\"acc_bytes\":$ab,\"last_t\":$lt,\"active_min\":$am}"
     sep=","
   done
 
-  printf '{"ok":true,"fw":"%s","pid":%s,"builds":%s,"since":%s,"now":%s,"interval":%s,"lan_allow":%s,"restrict_appops":%s,"restrict_location":%s,"hard_disable":%s,"totals":{"pkts":%s,"bytes":%s},"win10":{"pkts":%s,"bytes":%s},"win60":{"pkts":%s,"bytes":%s},"targets":[%s]}\n' \
-    "$fw" "$pidjson" "$cnt" "$since" "$NOW" "${GUARD_INTERVAL:-60}" "${LAN_ALLOW:-1}" "${RESTRICT_APPOPS:-1}" "${RESTRICT_LOCATION:-1}" "${HARD_DISABLE:-0}" \
+  miss_bad=0
+  [ "$HEALTH_MISSING" != "0" ] && [ -n "$HEALTH_MISSING" ] && miss_bad=$(( NOW - HEALTH_MISSING ))
+  [ "$miss_bad" -lt 0 ] && miss_bad=0
+
+  printf '{"ok":true,"fw":"%s","pid":%s,"builds":%s,"since":%s,"now":%s,"interval":%s,"fast":%s,"active_iv":%s,"idle_iv":%s,"ports":"%s","count_from_zero":%s,"domain_block":%s,"lan_allow":%s,"restrict_appops":%s,"restrict_location":%s,"hard_disable":%s,"alert":{"missing_sec":%s,"alert_after":%s,"last_ok":%s,"last_fix":%s},"stats_dir":"%s","totals":{"pkts":%s,"bytes":%s},"win10":{"pkts":%s,"bytes":%s},"win60":{"pkts":%s,"bytes":%s},"targets":[%s]}\n' \
+    "$fw" "$pidjson" "$cnt" "$since" "$NOW" "${GUARD_INTERVAL:-60}" "${FAST_CHECK_INTERVAL:-5}" "${ACTIVE_SAMPLE_INTERVAL:-15}" "${IDLE_SAMPLE_INTERVAL:-120}" "$(jesc "$BLOCK_PORTS")" "${COUNT_FROM_ZERO:-1}" "${DOMAIN_BLOCK:-0}" "${LAN_ALLOW:-1}" "${RESTRICT_APPOPS:-1}" "${RESTRICT_LOCATION:-1}" "${HARD_DISABLE:-0}" \
+    "$miss_bad" "${ALERT_AFTER:-120}" "${HEALTH_LAST_OK:-0}" "${HEALTH_LAST_FIX:-0}" "$(jesc "$HEALTH_DIR")" \
     "$totp" "$totb" "$w10p" "$w10b" "$w60p" "$w60b" "$t"
 }
 
-# ---------- series（最近 24 小时按小时聚合）----------
+# 趋势：24h 按小时，7d/30d 按天
 cmd_series() {
+  rng="${1:-24h}"
   now=$(date +%s 2>/dev/null); [ -z "$now" ] && now=0
-  start=$((now - 86400)); start=$((start - start % 3600))
+  case "$rng" in
+    7d)  span=$((86400*7));  step=86400 ;;
+    30d) span=$((86400*30)); step=86400 ;;
+    *)   span=86400;         step=3600  ;;
+  esac
+  start=$((now - span)); start=$((start - start % step))
+  buckets=$((span / step))
   if [ -s "$SAMPLES" ]; then
-    awk -F, -v s="$start" '
-      BEGIN{for(i=0;i<24;i++){p[i]=0;b[i]=0}}
-      {t=$1+0; if(t>=s){h=int((t-s)/3600); if(h>=0&&h<24){p[h]+=$3+0; b[h]+=$4+0}}}
-      END{for(i=0;i<24;i++) printf "%d %d %d\n", s+i*3600, p[i], b[i]}
+    awk -F, -v s="$start" -v st="$step" -v nb="$buckets" '
+      BEGIN{for(i=0;i<nb;i++){p[i]=0;b[i]=0}}
+      {t=$1+0; if(t>=s){k=int((t-s)/st); if(k>=0&&k<nb){p[k]+=$3+0; b[k]+=$4+0}}}
+      END{for(i=0;i<nb;i++) printf "%d %d %d\n", s+i*st, p[i], b[i]}
     ' "$SAMPLES"
   else
-    i=0; while [ $i -lt 24 ]; do echo "$((start + i*3600)) 0 0"; i=$((i+1)); done
+    i=0; while [ $i -lt "$buckets" ]; do echo "$((start + i*step)) 0 0"; i=$((i+1)); done
   fi | awk '{printf "%s{\"t\":%s,\"pkts\":%s,\"bytes\":%s}", (NR>1?",":""), $1, $2, $3}' | \
-    { read -r body; printf '{"ok":true,"hours":[%s]}\n' "$body"; }
+    { read -r body; printf '{"ok":true,"range":"%s","step":%s,"points":[%s]}\n' "$rng" "$step" "$body"; }
 }
 
-# ---------- events（最近 20 条采样事件，含时间戳）----------
+# 事件：把同一 UID 相邻采样合并成"一次事件"
 cmd_events() {
   map=""
   for pkg in $TARGET_PACKAGES; do
-    u=$(get_uid "$pkg")
+    u=$(ps_get_uid "$pkg")
     case "$u" in ''|*[!0-9]*) continue ;; esac
     map="$map$u:$pkg;"
   done
   if [ -s "$SAMPLES" ]; then
-    tail -300 "$SAMPLES" | awk -F, -v m="$map" '
-      BEGIN{n=split(m, arr, ";"); for(i=1;i<=n;i++){split(arr[i], kv, ":"); name[kv[1]]=kv[2]}}
-      {c[NR]=$0}
-      END{for(i=NR;i>=1 && cnt<20;i--){split(c[i], f, ","); u=f[2]; nm=name[u]; if(nm=="") nm="uid:" u; printf "%s{\"t\":%s,\"uid\":%s,\"pkg\":\"%s\",\"pkts\":%s,\"bytes\":%s}\n", (cnt++?",":""), f[1], u, nm, f[3], f[4]}}' | \
-      { read -r body; printf '{"ok":true,"events":[%s]}\n' "$body"; }
+    tail -400 "$SAMPLES" | awk -F, -v m="$map" '
+      BEGIN{
+        n=split(m, arr, ";"); for(i=1;i<=n;i++){split(arr[i], kv, ":"); name[kv[1]]=kv[2]}
+        cnt=0
+      }
+      {
+        t=$1+0; u=$2+0; p=$3+0; b=$4+0
+        if (u==pu && t-pt<=180) { ep=t; sp+=p; sb+=b; ns++ }
+        else {
+          if (pu!="") { out[++cnt]=sprintf("%s,%s,%s,%s,%s,%s", ps, ep, pu, sp, sb, ns) }
+          ps=t; ep=t; pu=u; sp=p; sb=b; ns=1
+        }
+        pt=t
+      }
+      END{
+        if (pu!="") out[++cnt]=sprintf("%s,%s,%s,%s,%s,%s", ps, ep, pu, sp, sb, ns)
+        printed=0
+        for(i=cnt;i>=1 && printed<12;i--){
+          split(out[i], f, ",")
+          nm=name[f[3]]; if(nm=="") nm="uid:" f[3]
+          printf "%s{\"t\":%s,\"t_end\":%s,\"uid\":%s,\"pkg\":\"%s\",\"pkts\":%s,\"bytes\":%s,\"samples\":%s}", (printed++?",":""), f[1], f[2], f[3], nm, f[4], f[5], f[6]
+        }
+      }' | { read -r body; printf '{"ok":true,"events":[%s]}\n' "$body"; }
   else
     echo '{"ok":true,"events":[]}'
   fi
 }
 
-# ---------- 配置写操作 ----------
+# 导出 samples.csv 到 Download（root 写 /sdcard 可能假成功，靠大小校验兜底）
+cmd_export() {
+  [ -f "$SAMPLES" ] || { echo '{"ok":false,"msg":"还没有采样数据"}'; return 1; }
+  ts=$(date +%Y%m%d-%H%M%S 2>/dev/null)
+  name="privacy_shield-samples-$ts.csv"
+  osz=$(stat -c %s "$SAMPLES" 2>/dev/null)
+  cp "$SAMPLES" "/sdcard/Download/$name" 2>/dev/null
+  sz=$(stat -c %s "/sdcard/Download/$name" 2>/dev/null)
+  if [ -n "$sz" ] && [ "$sz" = "$osz" ]; then
+    echo "{\"ok\":true,\"path\":\"/sdcard/Download/$name\",\"size\":$osz}"
+    return 0
+  fi
+  mkdir -p "$MODDIR/export" 2>/dev/null
+  cp "$SAMPLES" "$MODDIR/export/$name" 2>/dev/null
+  sz2=$(stat -c %s "$MODDIR/export/$name" 2>/dev/null)
+  if [ -n "$sz2" ] && [ "$sz2" = "$osz" ]; then
+    echo "{\"ok\":true,\"path\":\"$MODDIR/export/$name\",\"size\":$osz,\"fallback\":true}"
+  else
+    echo '{"ok":false,"msg":"导出失败：写入被拒绝"}'
+  fi
+}
+
 cmd_set() {
-  key=$1; val=$2
+  key=$1; shift
+  val="$*"
   case "$key" in
-    LAN_ALLOW|RESTRICT_APPOPS|RESTRICT_LOCATION|HARD_DISABLE|GUARD_INTERVAL) ;;
+    LAN_ALLOW|RESTRICT_APPOPS|RESTRICT_LOCATION|HARD_DISABLE|DOMAIN_BLOCK|COUNT_FROM_ZERO|GUARD_INTERVAL|FAST_CHECK_INTERVAL|ACTIVE_SAMPLE_INTERVAL|IDLE_SAMPLE_INTERVAL|ALERT_AFTER)
+      case "$val" in ''|*[!0-9]*) echo '{"ok":false,"msg":"值必须是数字"}'; return 1 ;; esac ;;
+    BLOCK_PORTS)
+      case "$val" in *[!0-9,]*) echo '{"ok":false,"msg":"端口格式：443,80 或留空"}'; return 1 ;; esac ;;
     *) echo '{"ok":false,"msg":"非法配置项"}'; return 1 ;;
   esac
-  case "$val" in ''|*[!0-9]*) echo '{"ok":false,"msg":"值必须是数字"}'; return 1 ;; esac
-  sed -i "s/^$key=[^ ]*/$key=$val/" "$CFG" || { echo '{"ok":false,"msg":"写入失败"}'; return 1; }
+  sed -i "s|^$key=.*|$key=\"$val\"|" "$CFG" || { echo '{"ok":false,"msg":"写入失败"}'; return 1; }
   do_reload
   echo "{\"ok\":true,\"msg\":\"$key=$val 已保存并重载\"}"
 }
@@ -169,10 +222,8 @@ cmd_add() {
   [ -z "$pkg" ] && { echo '{"ok":false,"msg":"包名不能为空"}'; return 1; }
   echo "$pkg" | grep -qE '^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$' || { echo '{"ok":false,"msg":"包名格式不正确"}'; return 1; }
   [ "$(is_installed "$pkg")" = "0" ] && { echo '{"ok":false,"msg":"该包未安装"}'; return 1; }
-  for p in $TARGET_PACKAGES; do
-    [ "$p" = "$pkg" ] && { echo '{"ok":false,"msg":"已在拦截列表中"}'; return 1; }
-  done
-  u=$(get_uid "$pkg")
+  for p in $TARGET_PACKAGES; do [ "$p" = "$pkg" ] && { echo '{"ok":false,"msg":"已在拦截列表中"}'; return 1; }; done
+  u=$(ps_get_uid "$pkg")
   case "$u" in ''|*[!0-9]*) echo '{"ok":false,"msg":"无法解析 UID"}'; return 1 ;; esac
   if [ "$u" -lt "$GUARD_UID_MIN" ]; then
     echo "{\"ok\":false,\"msg\":\"拒绝：UID $u < $GUARD_UID_MIN（系统共享 UID，会切断 system_server/NTP 等整组进程）\"}"
@@ -189,7 +240,7 @@ cmd_remove() {
   [ -z "$pkg" ] && { echo '{"ok":false,"msg":"包名不能为空"}'; return 1; }
   awk -v p="$pkg" '$0!=p' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
   chmod 644 "$CFG"
-  u=$(get_uid "$pkg")
+  u=$(ps_get_uid "$pkg")
   [ -n "$u" ] && clean_uid "$u"
   do_reload
   echo "{\"ok\":true,\"msg\":\"已移除 $pkg 并清除其拦截规则\"}"
@@ -201,19 +252,24 @@ cmd_rules() {
   echo
   echo "===== ip6tables OUTPUT ====="
   ip6tables -L OUTPUT -n -v --line-numbers 2>&1 | grep -E 'REJECT|UID match|Chain OUTPUT'
+  echo
+  echo "===== hosts 域名层 ====="
+  mount 2>/dev/null | grep hosts || echo "（未启用）"
 }
 
-cmd_logs() { /system/bin/logcat -d -s PrivacyShield 2>/dev/null | tail -30; }
+cmd_logs() { /system/bin/logcat -d -s PrivacyShield 2>/dev/null | tail -40; }
 
 case "$1" in
   status) cmd_status ;;
-  series) cmd_series ;;
+  series) cmd_series "$2" ;;
   events) cmd_events ;;
-  set)    cmd_set "$2" "$3" ;;
+  export) cmd_export ;;
+  set)    shift; cmd_set "$@" ;;
   add)    cmd_add "$2" ;;
   remove) cmd_remove "$2" ;;
   reload) do_reload; echo '{"ok":true,"msg":"服务已重载"}' ;;
   rules)  cmd_rules ;;
   logs)   cmd_logs ;;
-  *) echo '{"ok":false,"msg":"用法: api.sh status|series|events|set|add|remove|reload|rules|logs"}' ;;
+  domain) ps_domain_json ;;
+  *) echo '{"ok":false,"msg":"用法: api.sh status|series [24h|7d|30d]|events|export|set|add|remove|reload|rules|logs"}' ;;
 esac
