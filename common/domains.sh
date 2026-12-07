@@ -137,6 +137,7 @@ dg_build() {
   if [ "$total" -gt "$maxr" ]; then head -n "$maxr" "$tmp.u" > "$tmp.c"; mv "$tmp.c" "$tmp.u"; total=$maxr; fi
 
   {
+    echo "# PrivacyShield $(date +%s) rules=$total"
     echo "127.0.0.1 localhost"
     echo "::1 localhost"
     while read -r d; do
@@ -144,7 +145,8 @@ dg_build() {
     done < "$tmp.u"
   } > "$HOSTS_OUT.tmp"
 
-  mv "$HOSTS_OUT.tmp" "$HOSTS_OUT"
+  cat "$HOSTS_OUT.tmp" > "$HOSTS_OUT"    # 原地写，保持 inode，bind 挂载才会生效
+  rm -f "$HOSTS_OUT.tmp"
   rm -f "$tmp" "$tmp.u" "$DG_DIR/allow.tmp"
   RULES_NOW=$total
   dg_log "hosts 生成：$total 条"
@@ -156,18 +158,26 @@ dg_build() {
 dg_mount() {
   enabled=$(dg_conf_get enabled 1)
   if [ "$enabled" != "1" ]; then
-    mount 2>/dev/null | grep -q " $HOSTS_OUT " && umount /system/etc/hosts 2>/dev/null
+    grep -q "^# PrivacyShield" /system/etc/hosts 2>/dev/null && umount /system/etc/hosts 2>/dev/null
     return 0
   fi
-  if mount 2>/dev/null | grep -q " $HOSTS_OUT "; then
+  [ -f "$HOSTS_OUT" ] || return 1
+  our_inode=$(stat -c %i "$HOSTS_OUT" 2>/dev/null)
+  cur_inode=$(stat -c %i /system/etc/hosts 2>/dev/null)
+  # 已经是我们的文件（inode 一致）就直接返回
+  if [ -n "$our_inode" ] && [ "$our_inode" = "$cur_inode" ]; then
     return 0
   fi
-  # 已被其它模块占用则不抢
+  # 旧的自家挂载（inode 变了）先卸载重建
+  if grep -q "^# PrivacyShield" /system/etc/hosts 2>/dev/null; then
+    umount /system/etc/hosts 2>/dev/null
+    sleep 1
+  fi
+  # 仍被占用 = 其它模块接管，让位
   if mount 2>/dev/null | grep -q " /system/etc/hosts "; then
     dg_log "hosts 已被其它模块接管，域名层不挂载"
     return 2
   fi
-  [ -f "$HOSTS_OUT" ] || return 1
   mount --bind "$HOSTS_OUT" /system/etc/hosts 2>/dev/null || { dg_log "挂载失败"; return 1; }
   dg_log "域名层已挂载（$(wc -l < "$HOSTS_OUT") 行）"
   return 0
@@ -191,8 +201,8 @@ dg_write_stats() {
   case "$ar" in ''|*[!0-9]*) ar=0 ;; esac
   hr=0; [ -f "$HOSTS_OUT" ] && hr=$(wc -l < "$HOSTS_OUT" 2>/dev/null)
   case "$hr" in ''|*[!0-9]*) hr=0 ;; esac
-  mounted=0; mount 2>/dev/null | grep -q " $HOSTS_OUT " && mounted=1
-  occupied=0; mount 2>/dev/null | grep -q " /system/etc/hosts " && occupied=1
+  mounted=0; grep -q "^# PrivacyShield" /system/etc/hosts 2>/dev/null && mounted=1
+  occupied=0; [ "$mounted" = "0" ] && mount 2>/dev/null | grep -q " /system/etc/hosts " && occupied=1
   printf '{"built_at":%s,"enabled":%s,"mounted":%s,"hosts_occupied":%s,"rules":%s,"hosts_lines":%s,"block_custom":%s,"allow_custom":%s,"sources":[%s]}\n' \
     "${now:-0}" "$(dg_conf_get enabled 1)" "$mounted" "$occupied" "$RULES_NOW" "$hr" "$br" "$ar" "$st" > "$DG_STATS"
 }
