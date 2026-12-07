@@ -12,16 +12,17 @@ GUARD_UID_MIN=10000
 ps_get_uid() {
   pkg=$1
   uid=""
-  line=$(dumpsys package "$pkg" 2>/dev/null | grep -m1 "userId=")
-  if [ -n "$line" ]; then
-    uid=$(echo "$line" | sed 's/.*userId=\([0-9]*\).*/\1/')
+  # 缓存优先（service 每次完整对齐会刷新），可用 PS_UID_NO_CACHE=1 绕过
+  if [ "${PS_UID_NO_CACHE:-0}" != "1" ] && [ -f "$MODDIR/stats/uids" ]; then
+    uid=$(awk -v p="$pkg" '$1==p{print $2; exit}' "$MODDIR/stats/uids" 2>/dev/null)
+  fi
+  if [ -z "$uid" ]; then
+    line=$(dumpsys package "$pkg" 2>/dev/null | grep -m1 "userId=")
+    [ -n "$line" ] && uid=$(echo "$line" | sed 's/.*userId=\([0-9]*\).*/\1/')
   fi
   if [ -z "$uid" ]; then
     p=$(pm list packages -U "$pkg" 2>/dev/null | head -1)
     [ -n "$p" ] && uid=$(echo "$p" | sed 's/.*uid://')
-  fi
-  if [ -z "$uid" ] && [ -d "/data/data/$pkg" ]; then
-    uid=$(stat -c %u "/data/data/$pkg" 2>/dev/null)
   fi
   echo "$uid"
 }
