@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验模块脚本语法
+        run: |
+          for f in service.sh customize.sh uninstall.sh common/*.sh; do
+            echo "== sh -n $f"
+            sh -n "$f" || exit 1
+          done
+
+      - name: 打包模块 zip
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          [ -z "$V" ] && V="dev-${GITHUB_SHA::7}"
+          zip -r "PrivacyShield-v${V}.zip" \
+            module.prop service.sh customize.sh uninstall.sh \
+            common webroot -x "*.bak*"
+          unzip -l "PrivacyShield-v${V}.zip"
+          sha256sum "PrivacyShield-v${V}.zip" > "PrivacyShield-v${V}.zip.sha256"
+          echo "ZIP=PrivacyShield-v${V}.zip" >> "$GITHUB_ENV"
+
+      - name: 上传到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.ZIP }}.sha256
+          generate_release_notes: false
