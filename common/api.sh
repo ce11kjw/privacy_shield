@@ -159,7 +159,7 @@ cmd_series() {
   else
     i=0; while [ $i -lt "$buckets" ]; do echo "$((start + i*step)) 0 0"; i=$((i+1)); done
   fi | awk '{printf "%s{\"t\":%s,\"pkts\":%s,\"bytes\":%s}", (NR>1?",":""), $1, $2, $3}' | \
-    { read -r body; printf '{"ok":true,"range":"%s","step":%s,"points":[%s]}\n' "$rng" "$step" "$body"; }
+    { read -r body; printf '{"ok":true,"range":"%s","step":%s,"points":[%s],"hours":[%s]}\n' "$rng" "$step" "$body" "$body"; }
 }
 
 # 事件：把同一 UID 相邻采样合并成"一次事件"
