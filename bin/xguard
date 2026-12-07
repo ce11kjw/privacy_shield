@@ -54,7 +54,7 @@ cmd_status() {
     sum="已关闭"
     enj=false
   fi
-  printf '{"version":"v1.9.1","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
+  printf '{"version":"v1.10.0","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
 }
 
 cmd_list() {
