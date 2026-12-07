@@ -271,5 +271,6 @@ case "$1" in
   rules)  cmd_rules ;;
   logs)   cmd_logs ;;
   domain) ps_domain_json ;;
+  dom)    shift; sh "$MODDIR/common/domapi.sh" "$@" ;;
   *) echo '{"ok":false,"msg":"用法: api.sh status|series [24h|7d|30d]|events|export|set|add|remove|reload|rules|logs"}' ;;
 esac
