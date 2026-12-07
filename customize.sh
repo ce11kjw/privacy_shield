@@ -7,6 +7,11 @@ set_perm "$MODPATH/uninstall.sh" 0 0 0755
 set_perm "$MODPATH/common/firewall.sh" 0 0 0755
 set_perm "$MODPATH/common/config.sh" 0 0 0755
 set_perm "$MODPATH/common/api.sh" 0 0 0755
+set_perm "$MODPATH/common/domains.sh" 0 0 0755
+set_perm "$MODPATH/common/dnsobs.sh" 0 0 0755
+set_perm "$MODPATH/common/dnsd.sh" 0 0 0755
+set_perm "$MODPATH/common/domapi.sh" 0 0 0755
+set_perm "$MODPATH/bin/xguard" 0 0 0755
 
 VER=$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | cut -d= -f2)
 
