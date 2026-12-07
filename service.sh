@@ -17,6 +17,8 @@ HEALTH="$STATS_DIR/health"
 
 . "$MODDIR/common/config.sh"
 . "$MODDIR/common/firewall.sh"
+. "$MODDIR/common/domains.sh"
+. "$MODDIR/common/dnsobs.sh"
 
 ps_log() { /system/bin/log -t "$LOG_TAG" "$1" 2>/dev/null; }
 
@@ -168,6 +170,8 @@ apply_full() {
     fi
   done
   mv "$UIDS.new" "$UIDS" 2>/dev/null
+  dg_mount >/dev/null 2>&1
+  dnsobs_running || dnsobs_start >/dev/null 2>&1
   ps_hosts_apply
   return $missing
 }
@@ -214,6 +218,10 @@ fi
 echo "$BLOCK_PORTS" > "$STATS_DIR/ports" 2>/dev/null
 
 LAST_OK=0; LAST_FIX=0; MISSING_SINCE=0
+dg_init
+dg_build >/dev/null 2>&1
+dnsobs_start >/dev/null 2>&1
+
 apply_full
 [ -f "$UIDS" ] || : > "$UIDS"
 sample_stats
