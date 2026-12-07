@@ -1,0 +1,14 @@
+{
+  "name": "隐私护盾",
+  "short_name": "隐私护盾",
+  "description": "组件上传拦截 · 数据面板",
+  "start_url": "index.html",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#07090c",
+  "theme_color": "#07090c",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
