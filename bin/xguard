@@ -54,7 +54,7 @@ cmd_status() {
     sum="已关闭"
     enj=false
   fi
-  printf '{"version":"v1.8.0","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
+  printf '{"version":"v1.9.0","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
 }
 
 cmd_list() {
@@ -143,6 +143,14 @@ cmd_query() {
   printf '{"blocked":%s,"domain":"%s","state":"%s"}\n' "$b" "$(j "$d")" "$([ "$b" = true ] && echo blocked || echo allowed)"
 }
 
+cmd_uid() {
+  st=$(sh "$MODDIR/common/api.sh" status 2>/dev/null)
+  ev=$(sh "$MODDIR/common/api.sh" events 2>/dev/null)
+  [ -z "$st" ] && st='{"ok":false}'
+  [ -z "$ev" ] && ev='{"ok":true,"events":[]}'
+  printf '{"ok":true,"status":%s,"events":%s}\n' "$st" "$ev"
+}
+
 case "$1" in
   status)  cmd_status ;;
   list)    cmd_list ;;
@@ -164,6 +172,7 @@ case "$1" in
     [ "$2" = "shield" ] || exit 1
     shift 2
     case "$1" in
+      uid)      cmd_uid ;;
       stats)    cmd_stats ;;
       allow)
         if [ "$2" = "add" ]; then dg_add_allow "$3" >/dev/null 2>&1; echo '{"ok":true}'
