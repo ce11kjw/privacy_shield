@@ -1,6 +1,6 @@
 id=privacy_shield
 name=隐私护盾【组件上传拦截】
-version=v1.6.0
-versionCode=9
+version=v1.7.0
+versionCode=10
 author=aplm123
-description=针对小米/澎湃预装采集组件的出站防火墙：按 UID 拦截公网（放行局域网/P2P，互传不受影响），共享系统 UID 自动跳过，叠加 appops 采集限制。v1.6：5 秒快速自愈、自适应采样、10 分钟/1 小时/7 天/30 天统计、每目标上报端点与最后尝试时间、事件合并、CSV 导出、端口级拦截范围、可选域名层、PWA 面板。
+description=按 UID 拦截预装组件公网出站（放行局域网/P2P）+ 自建域名防护引擎（多源订阅、自定义黑白名单、hosts 挂载）+ 实时域名观察（tcpdump 抓 DNS）。共享系统 UID 自动跳过，5 秒自愈，自适应采样，玻璃风格数据面板。
