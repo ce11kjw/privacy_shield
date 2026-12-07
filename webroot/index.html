@@ -173,6 +173,28 @@
   <div id="events"><div class="empty">加载中…</div></div>
 </div>
 
+<div class="card">
+  <div class="hd"><div class="t">域名防护</div><div class="r" id="domState">—</div></div>
+  <div class="row"><div class="k"><div class="n">规则条数</div><div class="d" id="domMeta">—</div></div><div style="text-align:right"><b id="domRules" style="font-size:16px">—</b></div></div>
+  <div id="domSrcList"><div class="empty">加载中…</div></div>
+  <div class="field">
+    <input id="domInput" placeholder="输入域名，如 ads.example.com" autocapitalize="off" spellcheck="false">
+    <button class="btn pri" id="domBlockBtn">封禁</button>
+    <button class="btn" id="domAllowBtn">放行</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button class="btn" id="domUpdateBtn">更新规则源</button>
+    <button class="btn" id="domRebuildBtn">重建 hosts</button>
+  </div>
+  <div class="note" id="domWarn"></div>
+</div>
+
+<div class="card">
+  <div class="hd"><div class="t">实时域名</div><div class="r" id="domObs">—</div></div>
+  <div id="domRecent"><div class="empty">加载中…</div></div>
+  <div class="note">来自本机 DNS 查询（tcpdump），点「封禁」即时写入 hosts 并生效</div>
+</div>
+
 <details class="card">
   <summary>设置</summary>
   <div style="margin-top:12px">
@@ -487,7 +509,8 @@
     return Promise.all([
       api("status").then(renderStatus),
       api("series").then(function(d){ state.series = d; drawChart(); }),
-      api("events").then(renderEvents)
+      api("events").then(renderEvents),
+      loadDoms()
     ]).catch(function(e){
       if (showErr) toast("读取失败：" + e.message, true);
       el("svcDot").className = "dot off";
@@ -511,6 +534,91 @@
     var v = Math.min(300, (state.st.interval || 60) + 30);
     act("set", ["GUARD_INTERVAL", v], "守护间隔 " + v + "s");
   };
+  /* ===== 域名防护 ===== */
+  function dnum(n){ n = Number(n || 0); return n >= 10000 ? (n/1000).toFixed(1) + "k" : String(n); }
+  function dtime(t){ if(!t) return "未更新"; var d = new Date(t*1000);
+    return (d.getMonth()+1) + "-" + d.getDate() + " " + (d.getHours()<10?"0":"") + d.getHours() + ":" + (d.getMinutes()<10?"0":"") + d.getMinutes(); }
+  function domapi(tag, args){
+    var c = API + " dom " + tag + (args && args.length ? " " + args.join(" ") : "");
+    return sh(c).then(function(r){
+      var s = (r.stdout || "").trim(), i = s.indexOf("{");
+      if (i < 0) throw new Error((r.stderr || s || "无输出").slice(0, 120));
+      return JSON.parse(s.slice(i));
+    });
+  }
+  function renderDomStatus(d){
+    var e = d.engine || {}, o = d.observe || {};
+    el("domRules").textContent = dnum(e.rules || 0);
+    el("domState").textContent = (e.enabled == 1 ? "已启用" : "已停用") + (e.mounted == 1 ? " · 已挂载" : "");
+    el("domMeta").textContent = "源 " + (((e.sources || []).length)) + " · 自定义 " + ((d.custom && d.custom.block) || 0) + " 封禁 / " + ((d.custom && d.custom.allow) || 0) + " 放行";
+    el("domObs").textContent = (o.running ? "观察中" : "未运行") + " · 今日 " + dnum(o.today || 0);
+    var w = el("domWarn");
+    if (e.mounted != 1 && e.hosts_occupied == 1) w.textContent = "⚠ hosts 被其它模块占用，域名层未挂载";
+    else if (e.enabled != 1) w.textContent = "域名层已停用";
+    else w.textContent = "hosts 已接管，规则即时生效";
+  }
+  function renderDomSources(d){
+    var list = (d && d.sources) || [], box = el("domSrcList");
+    if (!list.length){ box.innerHTML = '<div class="empty">无规则源</div>'; return; }
+    var h = "";
+    list.forEach(function(s){
+      h += '<div class="row"><div class="k"><div class="n">' + esc(s.name) + '</div><div class="d">' +
+        dnum(s.count || 0) + ' 条 · ' + dtime(s.updated) + '</div></div>' +
+        '<button class="sw' + (s.enabled == 1 ? " on" : "") + '" data-src="' + esc(s.id) + '" data-en="' + s.enabled + '"></button></div>';
+    });
+    box.innerHTML = h;
+  }
+  function renderDomRecent(d){
+    var list = (d && d.recent) || [], box = el("domRecent");
+    if (!list.length){ box.innerHTML = '<div class="empty">暂无观察记录</div>'; return; }
+    var h = "";
+    list.slice(0, 10).forEach(function(r){
+      var tag = r.state === "blocked" ? " · 已拦" : r.state === "allowed" ? " · 放行" : "";
+      h += '<div class="row"><div class="k"><div class="n" style="font-family:ui-monospace,monospace;font-size:12px">' +
+        esc(r.domain) + '</div><div class="d">' + dtime(r.t) + tag + '</div></div>' +
+        '<button class="btn" style="padding:5px 10px;font-size:11.5px" data-block="' + esc(r.domain) + '">封禁</button></div>';
+    });
+    box.innerHTML = h;
+  }
+  function loadDoms(){
+    return Promise.all([
+      domapi("status").then(renderDomStatus),
+      domapi("sources").then(renderDomSources),
+      domapi("recent", ["10"]).then(renderDomRecent)
+    ]).catch(function(){});
+  }
+  el("domUpdateBtn").onclick = function(){
+    toast("开始更新规则源…");
+    domapi("update", ["all"]).then(function(){ toast("规则已更新"); refreshAll(true); })
+      .catch(function(e){ toast("更新失败：" + e.message, true); });
+  };
+  el("domRebuildBtn").onclick = function(){
+    domapi("rebuild").then(function(){ toast("hosts 已重建"); refreshAll(true); })
+      .catch(function(e){ toast("失败：" + e.message, true); });
+  };
+  el("domBlockBtn").onclick = function(){
+    var v = el("domInput").value.trim(); if (!v){ toast("请输入域名", true); return; }
+    domapi("block", [v]).then(function(){ toast("已封禁 " + v); el("domInput").value = ""; refreshAll(true); })
+      .catch(function(e){ toast("失败：" + e.message, true); });
+  };
+  el("domAllowBtn").onclick = function(){
+    var v = el("domInput").value.trim(); if (!v){ toast("请输入域名", true); return; }
+    domapi("allow", [v]).then(function(){ toast("已放行 " + v); el("domInput").value = ""; refreshAll(true); })
+      .catch(function(e){ toast("失败：" + e.message, true); });
+  };
+  el("domSrcList").addEventListener("click", function(ev){
+    var b = ev.target.closest && ev.target.closest("button[data-src]"); if (!b) return;
+    var id = b.getAttribute("data-src"), en = b.getAttribute("data-en") == "1" ? 0 : 1;
+    domapi("togglesrc", [id, String(en)]).then(function(){ refreshAll(true); })
+      .catch(function(e){ toast("失败：" + e.message, true); });
+  });
+  el("domRecent").addEventListener("click", function(ev){
+    var b = ev.target.closest && ev.target.closest("button[data-block]"); if (!b) return;
+    var d = b.getAttribute("data-block");
+    domapi("block", [d]).then(function(){ toast("已封禁 " + d); refreshAll(true); })
+      .catch(function(e){ toast("失败：" + e.message, true); });
+  });
+
   el("addBtn").onclick = function(){
     var p = el("addPkg").value.trim();
     if (!p) { toast("请输入包名", true); return; }
