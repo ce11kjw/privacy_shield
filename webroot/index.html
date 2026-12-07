@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>隐私护盾</title>
+<style>
+  :root{
+    --bg:#07090c; --card:#0f1318; --line:#1e2831;
+    --txt:#e8eef4; --dim:#7b8794; --dim2:#556270;
+    --lime:#c6ff3d; --lime-dim:#87ad2a; --red:#ff5f56; --amber:#ffb020;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"Noto Sans SC","PingFang SC",Roboto,sans-serif;
+    font-size:14px;line-height:1.5;padding:14px 14px 40px;max-width:720px;margin:0 auto}
+  h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+  .head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#c6ff3d22,#c6ff3d08);
+    border:1px solid #c6ff3d33;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .logo svg{width:19px;height:19px}
+  .head .sub{font-size:11px;color:var(--dim2);margin-top:2px}
+  .spacer{flex:1}
+  .pill{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);
+    display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--dim2)}
+  .dot.on{background:var(--lime);box-shadow:0 0 8px #c6ff3d88}
+  .dot.off{background:var(--red)}
+
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:11px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;position:relative;overflow:hidden}
+  .kpi .v{font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.15;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:11px;color:var(--dim);margin-top:4px}
+  .kpi .l b{color:var(--dim);font-weight:600}
+  .kpi.acc{border-color:#c6ff3d33;background:linear-gradient(160deg,#131a12,#0f1318)}
+  .kpi.acc .v{color:var(--lime)}
+  .kpi::after{content:"";position:absolute;inset:auto -20px -30px auto;width:80px;height:80px;border-radius:50%;
+    background:radial-gradient(circle,#c6ff3d12,transparent 70%)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:11px}
+  .card .hd{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .card .hd .t{font-size:13px;font-weight:650}
+  .card .hd .r{margin-left:auto;font-size:11px;color:var(--dim2)}
+
+  .tabs{display:flex;gap:6px;background:#0a0e12;border:1px solid var(--line);border-radius:10px;padding:3px}
+  .tabs button{flex:1;background:none;border:0;color:var(--dim);font-size:12px;padding:5px 8px;border-radius:8px;font-family:inherit}
+  .tabs button.on{background:#1b242e;color:var(--txt)}
+
+  canvas{width:100%;height:130px;display:block}
+
+  .trow{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+  .trow:first-of-type{border-top:0;padding-top:2px}
+  .trow .main{flex:1;min-width:0}
+  .trow .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow .pk{font-size:10px;color:var(--dim2);font-family:ui-monospace,monospace;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .trow .ds{font-size:11px;color:#8b98a5;margin-top:4px;line-height:1.45;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .trow .num{text-align:right;flex:0 0 auto;min-width:70px;padding-top:2px}
+  .trow .num b{font-size:15px;font-variant-numeric:tabular-nums}
+  .trow .num span{display:block;font-size:10.5px;color:var(--dim2);margin-top:1px}
+  .badge{font-size:10px;padding:2px 6px;border-radius:6px;border:1px solid;margin-left:6px;vertical-align:1px}
+  .badge.ok{color:var(--lime);border-color:#c6ff3d44;background:#c6ff3d10}
+  .badge.warn{color:var(--amber);border-color:#ffb02044;background:#ffb02010}
+  .badge.err{color:var(--red);border-color:#ff5f5644;background:#ff5f5610}
+  .bar{height:3px;border-radius:2px;background:#1b242e;margin-top:7px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--lime-dim),var(--lime));border-radius:2px}
+
+  .ev{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:baseline}
+  .ev:first-child{border-top:0}
+  .ev .tm{color:var(--dim2);flex:0 0 96px;font-size:10.5px;font-variant-numeric:tabular-nums;
+    font-family:ui-monospace,monospace;letter-spacing:-.2px}
+  .ev .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ev .va{color:var(--dim);font-size:11.5px;white-space:nowrap}
+  .empty{color:var(--dim2);font-size:12.5px;padding:14px 0;text-align:center}
+
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:0}
+  .row .k{flex:1}
+  .row .k .n{font-size:13px}
+  .row .k .d{font-size:10.5px;color:var(--dim2);margin-top:1px}
+  .sw{width:42px;height:24px;border-radius:99px;background:#1e2831;position:relative;transition:.18s;border:0;flex:0 0 auto}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#6b7784;transition:.18s}
+  .sw.on{background:#2c3d17}
+  .sw.on::after{left:21px;background:var(--lime)}
+
+  button.btn{background:#1b242e;border:1px solid var(--line);color:var(--txt);font-family:inherit;font-size:12.5px;
+    padding:7px 12px;border-radius:9px}
+  button.btn.pri{background:var(--lime);color:#0a0d06;border-color:var(--lime);font-weight:650}
+  button.btn:active{transform:scale(.98)}
+  .field{display:flex;gap:8px;margin-top:10px}
+  .field input{flex:1;background:#0a0e12;border:1px solid var(--line);color:var(--txt);border-radius:9px;
+    padding:8px 10px;font-family:ui-monospace,monospace;font-size:12px;min-width:0}
+  .field input::placeholder{color:var(--dim2)}
+  pre{margin:0;background:#0a0e12;border:1px solid var(--line);border-radius:10px;padding:10px;
+    font-size:11px;line-height:1.45;overflow:auto;max-height:260px;color:#a9b7c4;white-space:pre;font-family:ui-monospace,monospace}
+  details summary{list-style:none;cursor:pointer;font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"›";margin-left:auto;color:var(--dim2);transform:rotate(90deg);transition:.15s;font-size:16px}
+  details[open] summary::after{transform:rotate(-90deg)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1b242e;
+    border:1px solid var(--line);color:var(--txt);padding:9px 15px;border-radius:11px;font-size:12.5px;
+    opacity:0;pointer-events:none;transition:.2s;max-width:88vw;text-align:center;z-index:9}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:#ff5f5655;color:#ffb3ae}
+  .note{font-size:11px;color:var(--dim2);margin-top:9px;line-height:1.5}
+  .banner{background:#2a1d10;border:1px solid #ffb02044;color:#ffcf7a;border-radius:11px;
+    padding:9px 12px;font-size:12px;margin-bottom:11px;display:none}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#c6ff3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3l7 3v5.5c0 4.3-2.9 8.2-7 9.5-4.1-1.3-7-5.2-7-9.5V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/>
+    </svg>
+  </div>
+  <div>
+    <h1>隐私护盾</h1>
+    <div class="sub">组件上传拦截 · 数据面板</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="pill" id="svc"><span class="dot off" id="svcDot"></span><span id="svcTxt">连接中</span></div>
+</div>
+
+<div class="banner" id="banner">当前不在模块管理器内，界面为只读预览（window.ksu 不可用）</div>
+
+<div class="kpis">
+  <div class="kpi acc">
+    <div class="v" id="k10P">—</div>
+    <div class="l">近 10 分钟拦截（包）· <b id="k10B">—</b></div>
+  </div>
+  <div class="kpi">
+    <div class="v" id="k60P">—</div>
+    <div class="l">近 1 小时拦截（包）· <b id="k60B">—</b></div>
+  </div>
+  <div class="kpi">
+    <div class="v" id="kPkts">—</div>
+    <div class="l">累计拦截包数</div>
+  </div>
+  <div class="kpi">
+    <div class="v" id="kBytes">—</div>
+    <div class="l">累计拦截流量</div>
+  </div>
+  <div class="kpi">
+    <div class="v" id="kTargets">—</div>
+    <div class="l">生效目标 / 总目标</div>
+  </div>
+  <div class="kpi">
+    <div class="v" id="kUp">—</div>
+    <div class="l">已运行（自首次采样）</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="hd">
+    <div class="t">近 24 小时</div>
+    <div class="tabs" style="margin-left:auto">
+      <button id="tabPkts" class="on">包数</button>
+      <button id="tabBytes">流量</button>
+    </div>
+  </div>
+  <canvas id="chart"></canvas>
+  <div class="note" id="chartNote">—</div>
+</div>
+
+<div class="card">
+  <div class="hd"><div class="t">拦截目标</div><div class="r" id="targetHint">—</div></div>
+  <div id="targets"><div class="empty">加载中…</div></div>
+</div>
+
+<div class="card">
+  <div class="hd"><div class="t">最近拦截记录</div><div class="r">每分钟采样</div></div>
+  <div id="events"><div class="empty">加载中…</div></div>
+</div>
+
+<details class="card">
+  <summary>设置</summary>
+  <div style="margin-top:12px">
+    <div class="row">
+      <div class="k"><div class="n">放行局域网 / P2P</div><div class="d">关掉会连小米互传、投屏一起断</div></div>
+      <button class="sw" id="swLan"></button>
+    </div>
+    <div class="row">
+      <div class="k"><div class="n">限制采集权限</div><div class="d">QUERY_ALL_PACKAGES / 使用统计 / 电话状态</div></div>
+      <button class="sw" id="swAppops"></button>
+    </div>
+    <div class="row">
+      <div class="k"><div class="n">限制定位</div><div class="d">FINE / COARSE_LOCATION 设为 ignore</div></div>
+      <button class="sw" id="swLoc"></button>
+    </div>
+    <div class="row">
+      <div class="k"><div class="n">守护 / 采样间隔 <b id="ivVal">60</b> 秒</div><div class="d">越小越及时，越费电</div></div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn" id="ivMinus">−</button><button class="btn" id="ivPlus">+</button>
+      </div>
+    </div>
+    <div class="field">
+      <input id="addPkg" placeholder="输入包名，如 com.example.app" autocapitalize="off" spellcheck="false">
+      <button class="btn pri" id="addBtn">添加</button>
+    </div>
+    <div class="note">添加时会核验 UID：小于 10000 的系统共享 UID 会被直接拒绝（会切断 system_server / NTP 等整组进程）。</div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn" id="reloadBtn">重载服务</button>
+      <button class="btn" id="refreshBtn">刷新数据</button>
+    </div>
+  </div>
+</details>
+
+<details class="card">
+  <summary>高级</summary>
+  <div style="margin-top:12px">
+    <div class="row">
+      <div class="k"><div class="n">激进模式（禁用整包）</div><div class="d">pm disable-user，可能导致「设置-安全」异常</div></div>
+      <button class="sw" id="swHard"></button>
+    </div>
+    <div style="display:flex;gap:8px;margin:12px 0 10px">
+      <button class="btn" id="rulesBtn">查看规则</button>
+      <button class="btn" id="logsBtn">查看日志</button>
+    </div>
+    <pre id="out">点上面的按钮查看输出</pre>
+    <div class="note" id="meta">—</div>
+  </div>
+</details>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var API = "/data/adb/modules/privacy_shield/common/api.sh";
+  var state = { st:null, series:null, events:null, mode:"pkts", timer:null };
+
+  /* 目标知识库：[中文名, 大概上传什么] —— 依据 APK 反编译与抓取结果整理 */
+  var KNOW = {
+    "com.miui.guardprovider": ["小米安全组件", "反诈/云端检测：检测结果与设备信息上报小米服务器"],
+    "com.mobiletools.systemhelper": ["联通 SystemHelper", "运营商定制服务：设备与使用信息上报 dm.wo.com.cn"],
+    "com.qualcomm.qti.services.systemhelper": ["高通 SystemHelper", "基带/芯片状态上报（系统共享 UID，已跳过）"],
+    "com.miui.analytics": ["小米统计 OneTrack", "IMEI/OAID/机型 + 应用安装卸载清单 + WiFi名/基站 → tracking.miui.com"],
+    "com.miui.powerinsight": ["耗电洞察", "各应用使用时长/耗电/唤醒 + 系统日志打包 → power.pt.xiaomi.com"],
+    "com.xiaomi.metoknlp": ["网络定位", "周边 WiFi(MAC)/基站(cid,lac) + IMEI/OAID → 高德/百度/腾讯"],
+    "com.miui.securityadd": ["安全中心插件", "安全检测结果与推广数据上报小米"],
+    "com.miui.cloudbackup": ["小米云备份", "备份元数据与设备信息 → 小米云"],
+    "com.xiaomi.xmsf": ["小米推送通道", "推送长连接与系统消息（拦了断推送/查找设备）"],
+    "com.miui.cloudservice": ["小米云同步", "相册/联系人等云同步（拦了断同步）"],
+    "com.miui.micloudsync": ["小米云同步", "同上，同步服务进程"],
+    "com.miui.voiceassist": ["语音助手", "语音与识别请求转发（拦了断语音联网）"],
+    "com.xiaomi.market": ["小米应用商店", "应用列表与应用商店行为上报"],
+    "com.miui.notes": ["小米笔记", "笔记同步与使用统计"]
+  };
+
+  var seq = 0;
+  function sh(cmd){
+    return new Promise(function(resolve){
+      var k = window.ksu;
+      if (!k || typeof k.exec !== "function"){
+        resolve({ ok:false, errno:-1, stdout:"", stderr:"NO_KSU" });
+        return;
+      }
+      var name = "__pscb" + (++seq);
+      var done = false;
+      window[name] = function(errno, stdout, stderr){
+        if (done) return; done = true;
+        delete window[name];
+        resolve({ ok: errno === 0, errno: errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      try {
+        k.exec(cmd, JSON.stringify({ cwd: "/" }), name);
+      } catch(e){
+        if (!done){ done = true; delete window[name]; resolve({ ok:false, errno:-1, stdout:"", stderr:String(e) }); }
+      }
+    });
+  }
+
+  function api(name, args){
+    var cmd = API + " " + name + (args && args.length ? " " + args.join(" ") : "");
+    return sh(cmd).then(function(r){
+      var s = (r.stdout || "").trim();
+      var i = s.indexOf("{");
+      if (i < 0) throw new Error((r.stderr || s || "无输出").slice(0, 160));
+      return JSON.parse(s.slice(i));
+    });
+  }
+
+  function fmtN(n){
+    n = n || 0;
+    if (n >= 1000000) return (n/1000000).toFixed(n >= 10000000 ? 0 : 1) + "M";
+    if (n >= 10000) return (n/1000).toFixed(1) + "k";
+    return String(n);
+  }
+  function fmtB(b){
+    b = b || 0;
+    if (b < 1024) return b + " B";
+    if (b < 1048576) return (b/1024).toFixed(1) + " KB";
+    if (b < 1073741824) return (b/1048576).toFixed(1) + " MB";
+    return (b/1073741824).toFixed(2) + " GB";
+  }
+  function fmtDur(sec){
+    if (!sec || sec < 0) return "—";
+    if (sec < 3600) return Math.floor(sec/60) + " 分钟";
+    if (sec < 86400) return (sec/3600).toFixed(1) + " 小时";
+    return (sec/86400).toFixed(1) + " 天";
+  }
+  function pad(x){ return (x < 10 ? "0" : "") + x; }
+  function isToday(t){
+    var d = new Date(t * 1000), n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  }
+  function fmtClock(t){
+    if (!t) return "—";
+    var d = new Date(t * 1000);
+    var hm = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    return isToday(t) ? hm : (pad(d.getMonth()+1) + "-" + pad(d.getDate()) + " " + hm);
+  }
+  function rel(t){
+    var s = Math.floor(Date.now()/1000) - t;
+    if (s < 60) return "刚刚";
+    if (s < 3600) return Math.floor(s/60) + " 分钟前";
+    if (s < 86400) return Math.floor(s/3600) + " 小时前";
+    return Math.floor(s/86400) + " 天前";
+  }
+  function el(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(msg, isErr){
+    var t = el("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.className = "toast"; }, 2600);
+  }
+
+  function renderStatus(d){
+    state.st = d;
+    var t = d.totals || { pkts:0, bytes:0 };
+    var w10 = d.win10 || { pkts:0, bytes:0 };
+    var w60 = d.win60 || { pkts:0, bytes:0 };
+
+    el("k10P").textContent = fmtN(w10.pkts);
+    el("k10B").textContent = fmtB(w10.bytes);
+    el("k60P").textContent = fmtN(w60.pkts);
+    el("k60B").textContent = fmtB(w60.bytes);
+    el("kPkts").textContent = fmtN(t.pkts);
+    el("kBytes").textContent = fmtB(t.bytes);
+
+    var eff = 0, total = (d.targets || []).length;
+    (d.targets || []).forEach(function(x){
+      if (x.installed == 1 && x.guard !== 1 && (x.rule4 == 1 || x.rule6 == 1)) eff++;
+    });
+    el("kTargets").textContent = eff + " / " + total;
+    el("kUp").textContent = fmtDur((d.now || Math.floor(Date.now()/1000)) - (d.since || 0));
+
+    var on = !!d.pid;
+    el("svcDot").className = "dot " + (on ? "on" : "off");
+    el("svcTxt").textContent = on ? ("守护中 " + d.pid) : "未运行";
+
+    renderTargets(d);
+    syncSwitches(d);
+  }
+
+  function renderTargets(d){
+    var list = d.targets || [];
+    if (!list.length){ el("targets").innerHTML = '<div class="empty">没有拦截目标</div>'; return; }
+    var maxAcc = 1;
+    list.forEach(function(x){ if ((x.acc_pkts||0) > maxAcc) maxAcc = x.acc_pkts; });
+
+    var html = "";
+    list.forEach(function(x){
+      var st, cls;
+      if (x.installed != 1){ st = "未安装"; cls = "warn"; }
+      else if (x.guard == 1){ st = "跳过(系统UID)"; cls = "warn"; }
+      else if (x.rule4 == 1 || x.rule6 == 1){ st = "拦截中"; cls = "ok"; }
+      else { st = "规则缺失"; cls = "err"; }
+
+      var meta = KNOW[x.pkg] || ["", "未收录该目标的采集内容"];
+      var title = meta[0] || x.pkg.split(".").pop();
+      var desc = meta[1] || "";
+      var pct = Math.round(((x.acc_pkts||0) / maxAcc) * 100);
+
+      html += '<div class="trow">' +
+        '<div class="main">' +
+          '<div class="nm">' + esc(title) + '<span class="badge ' + cls + '">' + st + '</span></div>' +
+          '<div class="pk">' + esc(x.pkg) + ' · uid ' + esc(x.uid || "?") + '</div>' +
+          (desc ? '<div class="ds">' + esc(desc) + '</div>' : '') +
+          '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+        '</div>' +
+        '<div class="num"><b>' + fmtN(x.acc_pkts||0) + '</b><span>' + fmtB(x.acc_bytes||0) + '</span></div>' +
+      '</div>';
+    });
+    el("targets").innerHTML = html;
+
+    var missing = list.filter(function(x){ return x.installed == 1 && x.guard !== 1 && x.rule4 != 1 && x.rule6 != 1; });
+    el("targetHint").textContent = missing.length ? (missing.length + " 个缺规则") : ("每 " + (d.interval||60) + "s 守护");
+  }
+
+  function renderEvents(d){
+    state.events = d;
+    var ev = (d && d.events) || [];
+    if (!ev.length){ el("events").innerHTML = '<div class="empty">暂无拦截记录（规则生效后开始统计）</div>'; return; }
+    var html = "";
+    ev.forEach(function(e){
+      var meta = KNOW[e.pkg];
+      var nm = meta ? meta[0] : (e.pkg && e.pkg.indexOf("uid:") === 0 ? ("未知目标 " + e.pkg.slice(4)) : e.pkg);
+      html += '<div class="ev">' +
+        '<div class="tm">' + fmtClock(e.t) + '</div>' +
+        '<div class="nm" title="' + esc(rel(e.t)) + '">' + esc(nm) + '</div>' +
+        '<div class="va">' + fmtN(e.pkts) + ' 包 · ' + fmtB(e.bytes) + '</div>' +
+      '</div>';
+    });
+    el("events").innerHTML = html;
+  }
+
+  function drawChart(){
+    var cv = el("chart");
+    var d = state.series;
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth || 320, h = cv.clientHeight || 130;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    var hrs = (d && d.hours) || [];
+    if (!hrs.length){ el("chartNote").textContent = "暂无数据"; return; }
+    var key = state.mode === "bytes" ? "bytes" : "pkts";
+    var max = 0, sum = 0;
+    hrs.forEach(function(x){ var v = x[key] || 0; if (v > max) max = v; sum += v; });
+    var padB = 16, padT = 6, cw = w / hrs.length;
+
+    g.strokeStyle = "#16202a"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, h - padB + .5); g.lineTo(w, h - padB + .5); g.stroke();
+
+    hrs.forEach(function(x, i){
+      var v = x[key] || 0;
+      var bh = max > 0 ? (v / max) * (h - padB - padT) : 0;
+      if (v > 0 && bh < 1.5) bh = 1.5;
+      var xx = i * cw + cw * 0.18, bw = Math.max(2, cw * 0.64);
+      if (v > 0){
+        var grd = g.createLinearGradient(0, h - padB - bh, 0, h - padB);
+        grd.addColorStop(0, "#c6ff3d");
+        grd.addColorStop(1, "#6f9a12");
+        g.fillStyle = grd;
+        g.fillRect(xx, h - padB - bh, bw, bh);
+      } else {
+        g.fillStyle = "#141c24";
+        g.fillRect(xx, h - padB - 1.5, bw, 1.5);
+      }
+    });
+
+    g.fillStyle = "#556270"; g.font = "10px -apple-system,sans-serif"; g.textAlign = "center";
+    [0, 6, 12, 18, 23].forEach(function(i){
+      if (!hrs[i]) return;
+      var dt = new Date(hrs[i].t * 1000);
+      g.fillText(pad(dt.getHours()) + ":00", i * cw + cw/2, h - 3);
+    });
+
+    el("chartNote").textContent = "24 小时合计：" + (state.mode === "bytes" ? fmtB(sum) : fmtN(sum) + " 包") +
+      (max > 0 ? "，峰值 " + (state.mode === "bytes" ? fmtB(max) : fmtN(max) + " 包") : "");
+  }
+
+  function setSw(id, on){ el(id).className = "sw" + (on ? " on" : ""); }
+  function syncSwitches(d){
+    setSw("swLan", d.lan_allow == 1);
+    setSw("swAppops", d.restrict_appops == 1);
+    setSw("swLoc", d.restrict_location == 1);
+    setSw("swHard", d.hard_disable == 1);
+    el("ivVal").textContent = d.interval || 60;
+    el("meta").textContent = "防火墙后端 " + (d.fw || "?") + " · 守护间隔 " + (d.interval||60) +
+      "s · 采样文件 samples.csv · 首次采样 " + fmtClock(d.since);
+  }
+
+  function act(name, args, okMsg){
+    return api(name, args).then(function(r){
+      if (r && r.ok === false){ toast(r.msg || "操作失败", true); return null; }
+      toast(okMsg || (r && r.msg) || "完成");
+      return refreshAll(true);
+    }).catch(function(e){
+      toast("失败：" + e.message, true);
+      return null;
+    });
+  }
+
+  function toggleSw(id, key){
+    if (!state.st) return;
+    var field = key === "LAN_ALLOW" ? "lan_allow" : key === "RESTRICT_APPOPS" ? "restrict_appops"
+              : key === "RESTRICT_LOCATION" ? "restrict_location" : "hard_disable";
+    var cur = state.st[field];
+    var next = cur == 1 ? 0 : 1;
+    if (key === "HARD_DISABLE" && next === 1 && !confirm("激进模式会直接禁用整个包，可能导致「设置-安全」页面异常。确定开启？")) return;
+    act("set", [key, next], "已保存");
+  }
+
+  function refreshAll(showErr){
+    if (!window.ksu){
+      el("banner").style.display = "block";
+      el("svcTxt").textContent = "预览模式";
+      el("targets").innerHTML = '<div class="empty">需在 APatch / KernelSU 管理器的模块页面打开</div>';
+      el("events").innerHTML = '<div class="empty">—</div>';
+      return Promise.resolve();
+    }
+    return Promise.all([
+      api("status").then(renderStatus),
+      api("series").then(function(d){ state.series = d; drawChart(); }),
+      api("events").then(renderEvents)
+    ]).catch(function(e){
+      if (showErr) toast("读取失败：" + e.message, true);
+      el("svcDot").className = "dot off";
+      el("svcTxt").textContent = "读取失败";
+    });
+  }
+
+  el("tabPkts").onclick = function(){ state.mode = "pkts"; el("tabPkts").className = "on"; el("tabBytes").className = ""; drawChart(); };
+  el("tabBytes").onclick = function(){ state.mode = "bytes"; el("tabBytes").className = "on"; el("tabPkts").className = ""; drawChart(); };
+  el("swLan").onclick = function(){ toggleSw("swLan", "LAN_ALLOW"); };
+  el("swAppops").onclick = function(){ toggleSw("swAppops", "RESTRICT_APPOPS"); };
+  el("swLoc").onclick = function(){ toggleSw("swLoc", "RESTRICT_LOCATION"); };
+  el("swHard").onclick = function(){ toggleSw("swHard", "HARD_DISABLE"); };
+  el("ivMinus").onclick = function(){
+    if (!state.st) return;
+    var v = Math.max(30, (state.st.interval || 60) - 30);
+    act("set", ["GUARD_INTERVAL", v], "守护间隔 " + v + "s");
+  };
+  el("ivPlus").onclick = function(){
+    if (!state.st) return;
+    var v = Math.min(300, (state.st.interval || 60) + 30);
+    act("set", ["GUARD_INTERVAL", v], "守护间隔 " + v + "s");
+  };
+  el("addBtn").onclick = function(){
+    var p = el("addPkg").value.trim();
+    if (!p) { toast("请输入包名", true); return; }
+    act("add", [p], "已添加").then(function(){ el("addPkg").value = ""; });
+  };
+  el("reloadBtn").onclick = function(){ act("reload", [], "服务已重载"); };
+  el("refreshBtn").onclick = function(){ refreshAll(true); };
+  el("rulesBtn").onclick = function(){
+    sh(API + " rules").then(function(r){ el("out").textContent = r.stdout || r.stderr || "(空)"; });
+  };
+  el("logsBtn").onclick = function(){
+    sh(API + " logs").then(function(r){ el("out").textContent = r.stdout || r.stderr || "(空)"; });
+  };
+  window.addEventListener("resize", function(){ drawChart(); });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden){ clearInterval(state.timer); state.timer = null; }
+    else if (!state.timer){ refreshAll(); state.timer = setInterval(function(){ refreshAll(); }, 15000); }
+  });
+
+  refreshAll();
+  state.timer = setInterval(function(){ if (!document.hidden) refreshAll(); }, 15000);
+})();
+</script>
+</body>
+</html>
