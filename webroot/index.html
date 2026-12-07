@@ -1,669 +1,78 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0a0d12">
-<link rel="manifest" href="manifest.json">
-<title>隐私护盾</title>
-<style>
-:root{
-  --primary:#1677FF; --primary-dim:#0f5cc4;
-  --bg:#05070b; --amb1:rgba(22,119,255,.20); --amb2:rgba(120,60,255,.14);
-  --glass:rgba(28,32,40,.46); --glass-rim:rgba(255,255,255,.10);
-  --glass-hi:rgba(255,255,255,.06); --glass-shadow:0 10px 34px rgba(0,0,0,.40);
-  --txt:#f2f5f9; --dim:#98a3b3; --dim2:#6b7686; --line:rgba(255,255,255,.08);
-  --ok:#37d67a; --warn:#ffb020; --err:#ff5f56;
-  --r-card:22px; --r-ctl:14px;
-}
-html[data-theme=light]{
-  --bg:#eef2f7; --amb1:rgba(22,119,255,.22); --amb2:rgba(120,60,255,.10);
-  --glass:rgba(255,255,255,.58); --glass-rim:rgba(255,255,255,.85);
-  --glass-hi:rgba(255,255,255,.5); --glass-shadow:0 10px 30px rgba(20,40,80,.12);
-  --txt:#14181f; --dim:#5c6675; --dim2:#8792a2; --line:rgba(0,0,0,.08);
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{
-  margin:0;color:var(--txt);background:var(--bg);
-  font-family:-apple-system,"Noto Sans SC","PingFang SC",Roboto,sans-serif;
-  font-size:14px;line-height:1.5;padding:0 0 96px;
-  background-image:
-    radial-gradient(900px 520px at 12% -10%, var(--amb1), transparent 62%),
-    radial-gradient(760px 480px at 96% 6%, var(--amb2), transparent 60%),
-    radial-gradient(700px 420px at 50% 108%, var(--amb2), transparent 62%);
-  background-attachment:fixed;
-}
-.wrap{max-width:720px;margin:0 auto;padding:16px 14px 0}
-.hd{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
-.badge-logo{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;
-  background:linear-gradient(150deg,rgba(22,119,255,.30),rgba(22,119,255,.06));
-  border:1px solid rgba(22,119,255,.42);box-shadow:0 6px 18px rgba(22,119,255,.22)}
-.badge-logo svg{width:22px;height:22px}
-h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
-.sub{font-size:11px;color:var(--dim2);margin-top:2px}
-.spacer{flex:1}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);
-  padding:6px 11px;border-radius:999px;border:1px solid var(--glass-rim);
-  background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--dim2)}
-.dot.on{background:var(--ok);box-shadow:0 0 10px rgba(55,214,122,.8)}
-.dot.off{background:var(--err)}
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>隐私护盾</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="style.css"><script src="theme.js"></script><script src="glass.js" defer></script><script src="logs.js" defer></script><script src="app.js" defer></script><script src="update.js" defer></script></head><body>
+<svg width="0" height="0" class="sprites" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H5V10m4 10v-7h6v7"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+<symbol id="i-rules" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 8h6m-6 4h6m-6 4h4"/></symbol>
+<symbol id="i-splash" viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 17h4m-3-6 3-4-1 5h2l-4 4 1-5z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5m4-4a8 8 0 1 0 0 9"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM8 12l3 3 5-6"/></symbol>
+</defs></svg>
+<div class="app-shell"><header class="brand"><img src="logo.svg" alt="" width="38" height="38"><div class="brand-wordmark"><span class="brand-name">隐私护盾</span><small>QUIET BY DESIGN</small></div><span id="header-version" class="version-tag">0.9.5</span><button id="refresh" class="icon-button glass" aria-label="刷新状态"><svg><use href="#i-refresh"/></svg></button></header><main>
+<section id="home" class="page">
+<div class="page-heading"><p class="eyebrow"><span class="eyebrow-dot"></span> A LITTLE LESS NOISE</p><h1>清净，自在连接。</h1><p id="connection" class="muted" role="status">正在连接模块…</p></div>
+<article class="protection-card"><div class="protection-kicker"><span>网络防护</span><span class="protection-badge">AD −</span></div><div class="protection-top"><span class="shield-icon"><svg><use href="#i-shield"/></svg></span><div class="protection-copy"><h2 id="protection-title">正在读取</h2><p id="mode">连接服务后显示防护状态</p></div><button id="toggle" class="switch" role="switch" aria-checked="false" aria-label="隐私护盾防护开关" disabled></button></div><p id="summary" class="protection-summary">等待模块响应</p></article>
+<p id="warning" class="notice" hidden></p>
+<div class="metrics"><article><span>规则域名</span><strong id="rule-count">—</strong><small>当前加载</small></article><article><span>开屏防护</span><strong id="locked-count">—</strong><small id="splash-metric-detail">已实际锁定应用</small></article><article><span>规则来源</span><strong id="source-count">—</strong><small>已启用</small></article></div>
+<article class="card traffic-card"><div class="section-heading"><h2 id="traffic-title">防护统计</h2><small id="traffic-state" role="status">等待服务</small></div>
+<div class="traffic-overview"><div class="traffic-ring"><svg viewBox="0 0 120 120" role="img" aria-label="命中比例" id="traffic-donut"><circle class="ring-track" cx="60" cy="60" r="50"/><circle class="ring-value" id="traffic-arc" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 60 60)"/></svg><div><strong id="traffic-ratio">—</strong><span id="traffic-ratio-label">命中比例</span></div></div><div class="traffic-numbers"><div><span id="traffic-total-label">观察记录</span><strong id="traffic-total">—</strong></div><div><span id="traffic-blocked-label">规则命中</span><strong id="traffic-blocked">—</strong></div></div></div>
+<progress id="traffic-progress" max="100" value="0" aria-label="命中比例" hidden></progress><p id="traffic-note" class="muted micro">读取实际网络统计…</p>
+<div id="hosts-stats" class="hosts-stats"><div class="hosts-heading"><b>HOSTS 防护</b><span id="hosts-state" class="stat-badge">正在读取</span></div><div class="hosts-metrics"><div><span>规则域名</span><strong id="hosts-rule-count">—</strong></div><div><span>近期命中域名</span><strong id="hosts-matched-domains">—</strong></div></div><p class="muted micro">本地 hosts 解析不产生网络包，实际拦截次数无法直接计数。命中仅指可见域名与当前规则匹配。</p></div>
+<details class="traffic-details"><summary>查看近期记录分布</summary><div class="chart-heading"><b>近 12 分钟</b><span><i class="chart-key observed-key"></i>记录 <i class="chart-key matched-key"></i><span id="chart-matched-label">命中</span></span></div><svg id="traffic-chart" class="traffic-chart" viewBox="0 0 288 88" role="img" aria-label="最近记录的分钟分布"></svg><div class="chart-axis"><span>12 分钟前</span><span>现在</span></div><p id="traffic-chart-note" class="muted micro"></p><div class="chart-heading"><b id="traffic-top-title">近期规则命中域名</b><small>最多 5 项</small></div><div id="traffic-top" class="traffic-top"></div></details></article>
+<div class="section-heading"><h2>常用操作</h2><span class="subtle">QUICK ACTIONS</span></div><div class="quick-actions"><button id="update"><svg><use href="#i-refresh"/></svg><span>更新规则<small>同步最新域名列表</small></span><svg class="chevron"><use href="#i-arrow"/></svg></button><button id="test"><svg><use href="#i-shield"/></svg><span>检查防护<small>验证规则是否生效</small></span><svg class="chevron"><use href="#i-arrow"/></svg></button></div>
+<article class="card recovery-card"><div class="section-heading"><h2>误拦快速恢复</h2><small id="pause-countdown" role="status">按需临时暂停</small></div><p id="pause-note" class="muted micro">登录、支付或图片加载异常时，可临时暂停防护再检查。</p><div class="actions"><button id="pause-protection" class="secondary" disabled>暂停 5 分钟</button><button id="undo-domain" disabled>撤销域名操作</button></div></article><p id="update-info" class="muted micro"></p>
+<div class="section-heading"><h2>域名观察</h2><span class="subtle">NETWORK ACTIVITY</span></div><button id="activity-open" class="activity-entry"><svg><use href="#i-activity"/></svg><span><b>实时查看连接域名</b><small id="home-monitor-status">查看 DNS / TLS 域名，按需封禁</small></span><svg class="chevron"><use href="#i-arrow"/></svg></button>
+<div class="home-note"><span class="quiet-line"></span><p>少一点干扰，多一点自在。<small>Designed by Xuan</small></p><span class="quiet-line"></span></div></section>
+<section id="activity" class="page" hidden>
+<div class="page-heading"><p class="eyebrow">NETWORK ACTIVITY</p><h1>实时域名</h1><p class="muted">看清连接，让每一次放行都有依据。</p></div>
+<details class="editor-details" open><summary>手动查询与域名规则</summary><div class="domain-console"><label for="domain">输入域名</label><input id="domain" placeholder="ads.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="actions"><button id="query-domain">查询</button><button id="allow-domain">放行</button><button id="block-domain" class="primary">封禁</button></div><p id="domain-result" class="muted micro" role="status"></p></div><div id="domains" class="list"></div></details>
+<article class="monitor-card"><div><span id="monitor-dot" class="status-dot"></span><b id="monitor-state">正在读取采集状态</b><small id="activity-updated">—</small></div><button id="monitor-toggle" class="secondary">暂停采集</button></article><p id="monitor-detail" class="muted micro" role="status">采集明文 DNS 与 TLS 握手中的域名。</p>
+<div class="activity-toolbar"><input id="activity-search" type="search" placeholder="搜索连接域名" aria-label="搜索连接域名" autocomplete="off"><button id="activity-refresh" class="icon-button glass" aria-label="刷新域名"><svg><use href="#i-refresh"/></svg></button></div>
+<div class="activity-tabs" role="tablist" aria-label="域名筛选"><button data-filter="all" aria-selected="true">全部 <span id="activity-total">0</span></button><button data-filter="dns" aria-selected="false">DNS</button><button data-filter="tls" aria-selected="false">TLS</button><button data-filter="blocked" aria-selected="false">规则命中</button><button id="activity-clear" class="text-button">清空</button></div><div id="activity-list" class="activity-feed" aria-live="polite"></div>
+<p class="muted micro coverage-note">仅显示实际观察到的明文 DNS / 可见 TLS SNI。加密 DNS、ECH、QUIC 和缓存命中可能没有域名；被 hosts 提前拦截的请求也不会进入网络采集。</p>
+</section>
+<section id="sources" class="page" hidden><div class="page-heading"><p class="eyebrow">RULES</p><h1>规则，按需选择。</h1><p class="muted">内置基线离线可用，切换来源即可重建规则。</p></div>
+<div class="section-heading"><h2>订阅来源</h2><button id="reset-sources" class="text-button">恢复默认</button></div><div id="source-list" class="card list"></div>
+<article class="card"><div class="section-heading"><h2>规则更新与回滚</h2><button id="rollback-rules" class="text-button" disabled>恢复上一版</button></div><p id="rule-diff" class="muted micro">尚无本次更新记录</p><p id="backup-info" class="muted micro">正在读取规则快照…</p></article><h2>自动更新</h2><article class="card"><label for="interval-open">更新间隔</label><select id="interval" hidden aria-hidden="true" tabindex="-1"><option value="0">仅手动</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每 24 小时</option><option value="48">每 48 小时</option><option value="168">每周</option></select><button id="interval-open" class="depth-trigger" aria-haspopup="dialog" aria-controls="interval-dialog" disabled><span><b id="interval-label">正在读取间隔</b><small id="interval-hint">按需选择规则更新频率</small></span><svg><use href="#i-arrow"/></svg></button><p id="auto-info" class="muted micro"></p></article>
+<h2>自定义来源</h2><article class="card"><label for="source-url">hosts / 域名列表地址</label><input id="source-url" type="url" placeholder="https://example.com/hosts" autocapitalize="off" spellcheck="false"><button id="add-source" class="primary full">添加来源</button></article><div id="custom-sources" class="card list"></div></section>
+<section id="splash" class="page" hidden><div class="page-heading"><p class="eyebrow">SPLASH CONTROL</p><h1>打开应用，少一点等待。</h1><p class="muted">按应用管理广告缓存；数量按实际不可变锁定统计。弱占位可能被应用重建。</p></div><p class="notice splash-help">如果开屏跳过无效，请先强制停止应用并清除应用缓存，再重新打开；不要清除应用数据。</p>
+<details class="editor-details"><summary>自定义开屏规则</summary><div class="card"><label for="package">应用包名</label><input id="package" placeholder="com.example.app" autocapitalize="off" spellcheck="false"><label for="rule-path">缓存相对路径</label><input id="rule-path" placeholder="files/splash 或 @sdcard:files/ad" autocapitalize="off" spellcheck="false"><button id="add-rule" class="primary full">添加并锁定</button></div><div id="user-rules" class="list"></div></details>
+<input id="filter-apps" placeholder="搜索应用名称或包名" aria-label="筛选开屏应用"><div id="splash-hits" class="card list"></div>
+<h2>发现缓存</h2><article class="card"><p class="muted micro">按应用分组列出候选目录，加入规则后才会锁定。可在上方填写包名缩小范围。</p><label for="scan-depth-open">扫描深度</label><select id="scan-depth" hidden aria-hidden="true" tabindex="-1"><option value="6">6 层 · 较快</option><option value="8" selected>8 层 · 推荐</option><option value="12">12 层 · 深入扫描</option></select><button id="scan-depth-open" class="depth-trigger" aria-haspopup="dialog" aria-controls="scan-depth-dialog"><span><b id="scan-depth-label">标准扫描 · 8 层</b><small id="scan-depth-hint">兼顾扫描耗时与目录覆盖</small></span><svg><use href="#i-arrow"/></svg></button><button id="discover" class="full">扫描候选</button><p id="scan-state" class="muted micro" role="status"></p><input id="candidate-filter" type="search" placeholder="搜索应用名称、包名或路径" aria-label="筛选候选缓存"><div id="candidates" class="list"></div></article></section>
+<section id="settings" class="page" hidden><div class="page-heading"><p class="eyebrow">SETTINGS</p><h1>保持简单。</h1><p class="muted">调整防护，查看运行状态。</p></div>
+<article id="app-update-card" class="card list" hidden><div class="row"><span><b>应用更新</b><small id="app-update-status" role="status">隐私护盾 · 域名防护</small></span><button id="app-update-check" class="secondary">检查更新</button></div></article>
+<article class="card list"><label class="row" for="mount-mode"><span><b>挂载方式</b><small>推荐自动选择</small></span><select id="mount-mode"><option value="auto">自动</option><option value="bind">Bind</option><option value="overlay">Overlay</option><option value="zn">ZN</option><option value="hfr">HFR</option></select></label><label class="row" for="guard"><span><b>HTTPDNS IP 拦截</b><small>默认关闭，开启可能影响登录与支付</small></span><input id="guard" type="checkbox" role="switch"></label><label class="row" for="proxy-yield"><span><b>代理接管 hosts</b><small>检测到代理服务时，由代理负责域名防护</small></span><input id="proxy-yield" type="checkbox" role="switch"></label><label class="row" for="hide"><span><b>适配模块卸载列表</b><small>对已设置卸载模块的应用隐藏规则</small></span><input id="hide" type="checkbox" role="switch"></label><label class="row" for="max-rules"><span><b>规则上限</b><small>10,000 至 1,000,000</small></span><input id="max-rules" type="number" min="10000" max="1000000" step="10000"></label><div class="card-bottom"><button id="save-max" class="secondary">保存规则上限</button></div></article>
+<article class="card list"><label class="row" for="display-theme"><span><b>显示方式</b><small>选择浅色、深色或随系统</small></span><select id="display-theme"><option value="system">随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></article>
+<h2>运行健康</h2><article class="card health-card"><div class="section-heading"><h2 id="health-state">尚未检查</h2><small id="health-time"></small></div><p id="health-summary" class="muted micro">检查防护开关之外的实际运行状态，异常时可尝试修复。</p><div class="actions"><button id="health-check">检查运行</button><button id="health-repair" class="secondary">尝试修复</button></div><p class="muted micro">修复遵循当前防护开关、临时暂停和采集选择，不会自动打开已关闭的防护。</p></article><h2>诊断与恢复</h2><article class="card"><p id="runtime" class="muted micro"></p><div class="actions"><button id="logs">查看日志</button><button id="safe-mode">安全模式</button></div><p class="muted micro">安全模式切换后重启生效。</p></article>
+<article class="about"><img src="logo.svg" width="56" height="56" alt="隐私护盾 去广告标志"><h2>隐私护盾 <span id="version">v1.8.0</span></h2><p>作者 aplm123</p><small>基于惜故里丶的原始作品二次创作<br>保留原作者署名与开源许可</small><p><a class="project-link" href="https://github.com/ce11kjw/privacy_shield" rel="noopener noreferrer">GitHub · ce11kjw/privacy_shield ↗</a></p><details class="credits"><summary>开源致谢</summary><p>玻璃折射与高光算法改编自 <b>PrismalAGSL</b><br>GKD 风格规则引擎参考 <b>gkd-1.13.2</b>，本项目按 GNU GPL v3.0 发布<br>© 2026 Saurav Sajeev · MIT License</p><p><a class="topic-link" href="https://github.com/topics/gkd-subscription" rel="noopener noreferrer">浏览 GKD 订阅主题 ↗</a></p><button id="show-license" class="text-button">查看 MIT 许可</button><button id="show-gpl-license" class="text-button">查看 GPLv3 条款</button></details></article></section>
+<dialog id="donate-dialog" class="glass donate-dialog" aria-labelledby="donate-title"><div class="dialog-heading"><h2 id="donate-title">为爱发电</h2><form method="dialog"><button class="icon-button" aria-label="关闭捐助">×</button></form></div><p>你可以在此捐助以支持(⌒o⌒)</p><img src="donate.png" alt="支持 隐私护盾 的捐助收款码" loading="lazy"><form method="dialog"><button class="primary full">关闭</button></form></dialog>
+</main><nav class="bottom-nav" aria-label="主导航"><span class="nav-surface glass" aria-hidden="true"></span><span class="nav-lens glass" aria-hidden="true"></span><button data-tab="home" aria-selected="true"><svg><use href="#i-home"/></svg><span>概览</span></button><button data-tab="activity" aria-selected="false"><svg><use href="#i-activity"/></svg><span>域名</span></button><button data-tab="splash" aria-selected="false"><svg><use href="#i-splash"/></svg><span>开屏</span></button><button data-tab="settings" aria-selected="false"><svg><use href="#i-settings"/></svg><span>设置</span></button></nav></div>
+<div id="toast" role="status" hidden></div><dialog id="confirm-dialog" class="glass"><h2 id="confirm-title"></h2><p id="confirm-message"></p><div class="actions"><button id="confirm-no">取消</button><button id="confirm-yes" class="primary">确定</button></div></dialog><dialog id="license-dialog" class="glass"><h2>PrismalAGSL · MIT License</h2><pre>MIT License
 
-.card{background:var(--glass);border:1px solid var(--glass-rim);border-radius:var(--r-card);
-  padding:15px;margin-bottom:12px;backdrop-filter:blur(10px) saturate(1.15);
-  -webkit-backdrop-filter:blur(10px) saturate(1.15);box-shadow:var(--glass-shadow);
-  position:relative;overflow:hidden}
-.card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;
-  background:linear-gradient(90deg,transparent,var(--glass-hi),transparent)}
-.card .ch{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.card .ch .t{font-size:13.5px;font-weight:650}
-.card .ch .r{margin-left:auto;font-size:11px;color:var(--dim2)}
+Copyright (c) 2026 Saurav Sajeev
 
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.kpi{background:var(--glass);border:1px solid var(--glass-rim);border-radius:18px;padding:13px;
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--glass-shadow)}
-.kpi .v{font-size:24px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums;line-height:1.1}
-.kpi .l{font-size:11px;color:var(--dim);margin-top:5px}
-.kpi.acc{background:linear-gradient(155deg,rgba(22,119,255,.26),rgba(22,119,255,.06)),var(--glass);
-  border-color:rgba(22,119,255,.42)}
-.kpi.acc .v{color:#8fc0ff}
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.22);
-  border:1px solid var(--line)}
-html[data-theme=light] .seg{background:rgba(255,255,255,.5)}
-.seg button{flex:1;border:0;background:none;color:var(--dim);font:inherit;font-size:12.5px;
-  padding:7px 6px;border-radius:11px;transition:.16s}
-.seg button.on{background:linear-gradient(160deg,rgba(22,119,255,.32),rgba(22,119,255,.16));
-  color:#cfe3ff;box-shadow:0 4px 14px rgba(22,119,255,.22)}
-html[data-theme=light] .seg button.on{color:#0b4ea2}
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-canvas{width:100%;height:132px;display:block}
-
-.trow{padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
-.trow:first-child{border-top:0;padding-top:0}
-.trow .top{display:flex;gap:11px;align-items:flex-start}
-.trow .main{flex:1;min-width:0}
-.trow .nm{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trow .pk{font-size:10.5px;color:var(--dim2);font-family:ui-monospace,monospace;margin-top:2px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trow .ds{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.45;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.trow .num{text-align:right;min-width:72px}
-.trow .num b{font-size:15px;font-variant-numeric:tabular-nums}
-.trow .num span{display:block;font-size:10.5px;color:var(--dim2);margin-top:1px}
-.badge{font-size:10px;padding:2.5px 7px;border-radius:8px;border:1px solid;margin-left:7px;vertical-align:1.5px}
-.badge.ok{color:var(--ok);border-color:rgba(55,214,122,.42);background:rgba(55,214,122,.10)}
-.badge.warn{color:var(--warn);border-color:rgba(255,176,32,.42);background:rgba(255,176,32,.10)}
-.badge.err{color:var(--err);border-color:rgba(255,95,86,.42);background:rgba(255,95,86,.10)}
-.meter{height:3px;border-radius:3px;background:rgba(255,255,255,.10);margin-top:8px;overflow:hidden}
-.meter>i{display:block;height:100%;background:linear-gradient(90deg,#2f7ef0,#7fb4ff)}
-.detail{display:none;margin-top:10px;padding:11px;border-radius:14px;
-  background:rgba(0,0,0,.20);border:1px solid var(--line)}
-html[data-theme=light] .detail{background:rgba(255,255,255,.55)}
-.trow.open .detail{display:block}
-.kv{display:flex;gap:8px;font-size:11.5px;color:var(--dim);padding:2px 0}
-.kv b{color:var(--txt);font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
-.chip{font-size:10.5px;font-family:ui-monospace,monospace;padding:3px 8px;border-radius:9px;
-  color:#a9c9ff;background:rgba(22,119,255,.12);border:1px solid rgba(22,119,255,.28);word-break:break-all}
-
-.ev{padding:9px 0;border-top:1px solid var(--line);font-size:12.5px}
-.ev:first-child{border-top:0;padding-top:0}
-.ev .l1{display:flex;gap:9px;align-items:baseline}
-.ev .tm{flex:0 0 92px;font-size:10.5px;color:var(--dim2);font-family:ui-monospace,monospace}
-.ev .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ev .va{font-size:11.5px;color:var(--dim);white-space:nowrap}
-.ev .l2{font-size:10.5px;color:var(--dim2);margin:2px 0 0 101px}
-
-.row{display:flex;align-items:center;gap:11px;padding:10px 0;border-top:1px solid var(--line)}
-.row:first-child{border-top:0;padding-top:0}
-.row .k{flex:1;min-width:0}
-.row .k .n{font-size:13px}
-.row .k .d{font-size:11px;color:var(--dim2);margin-top:1px}
-.sw{width:46px;height:27px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;
-  border:1px solid var(--glass-rim);transition:.18s;flex:0 0 auto}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;
-  background:#cfd8e3;transition:.2s var(--r-card,cubic-bezier(.2,1.2,.35,1))}
-.sw.on{background:linear-gradient(160deg,rgba(22,119,255,.55),rgba(22,119,255,.30))}
-.sw.on::after{left:23px;background:#fff}
-
-button.btn{border:1px solid var(--glass-rim);background:rgba(255,255,255,.08);color:var(--txt);
-  font:inherit;font-size:12.5px;padding:8px 13px;border-radius:12px;backdrop-filter:blur(6px)}
-button.btn.pri{background:linear-gradient(160deg,#2b86ff,#1266e0);border-color:rgba(43,134,255,.7);
-  color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(22,119,255,.30)}
-button.btn:active{transform:scale(.97)}
-button.mini{padding:5px 10px;font-size:11.5px;border-radius:10px}
-.field{display:flex;gap:8px;margin-top:10px}
-.field input{flex:1;min-width:0;background:rgba(0,0,0,.26);border:1px solid var(--line);color:var(--txt);
-  border-radius:12px;padding:9px 11px;font-family:ui-monospace,monospace;font-size:12px}
-html[data-theme=light] .field input{background:rgba(255,255,255,.7)}
-.field input::placeholder{color:var(--dim2)}
-pre{margin:0;background:rgba(0,0,0,.30);border:1px solid var(--line);border-radius:12px;padding:11px;
-  font-size:11px;line-height:1.5;overflow:auto;max-height:240px;color:#b6c3d2;
-  white-space:pre;font-family:ui-monospace,monospace}
-html[data-theme=light] pre{background:rgba(255,255,255,.65);color:#334}
-details summary{list-style:none;cursor:pointer;font-size:13.5px;font-weight:650;display:flex;gap:7px;align-items:center}
-details summary::-webkit-details-marker{display:none}
-details summary::after{content:"›";margin-left:auto;color:var(--dim2);transform:rotate(90deg);transition:.15s}
-details[open] summary::after{transform:rotate(-90deg)}
-.note{font-size:11px;color:var(--dim2);margin-top:9px;line-height:1.5}
-.warnbox{font-size:11.5px;color:#ffd08a;background:rgba(255,176,32,.10);
-  border:1px solid rgba(255,176,32,.35);border-radius:12px;padding:9px 11px;margin-top:10px;display:none}
-.warnbox.show{display:block}
-.alert{display:none;margin-bottom:12px;font-size:12px;color:#ffb3ae;background:rgba(255,95,86,.12);
-  border:1px solid rgba(255,95,86,.4);border-radius:14px;padding:10px 12px}
-.alert.show{display:block}
-
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:8px 14px calc(8px + env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,transparent,rgba(0,0,0,.55) 32%);pointer-events:none}
-html[data-theme=light] .nav{background:linear-gradient(180deg,transparent,rgba(255,255,255,.72) 32%)}
-.navin{max-width:720px;margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:20px;
-  background:var(--glass);border:1px solid var(--glass-rim);backdrop-filter:blur(14px) saturate(1.2);
-  -webkit-backdrop-filter:blur(14px);box-shadow:var(--glass-shadow);pointer-events:auto}
-.navin button{flex:1;border:0;background:none;color:var(--dim);font:inherit;font-size:11.5px;
-  padding:8px 2px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:3px}
-.navin button.on{color:var(--txt);background:linear-gradient(160deg,rgba(22,119,255,.30),rgba(22,119,255,.12))}
-.navin svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8}
-
-.page{display:none}
-.page.on{display:block}
-
-.toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%) translateY(14px);
-  background:var(--glass);border:1px solid var(--glass-rim);backdrop-filter:blur(12px);
-  color:var(--txt);padding:10px 16px;border-radius:14px;font-size:12.5px;opacity:0;pointer-events:none;
-  transition:.2s;max-width:88vw;text-align:center;z-index:9;box-shadow:var(--glass-shadow)}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.toast.err{border-color:rgba(255,95,86,.5);color:#ffb3ae}
-.empty{text-align:center;color:var(--dim2);font-size:12.5px;padding:16px 0}
-.srcrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
-.srcrow:first-child{border-top:0}
-.srcrow .k{flex:1;min-width:0}
-.srcrow .k .n{font-size:12.5px}
-.srcrow .k .d{font-size:10.5px;color:var(--dim2)}
-.domrow{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line);font-size:12px}
-.domrow:first-child{border-top:0}
-.domrow .d{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font-family:ui-monospace,monospace;font-size:11.5px}
-.domrow .t{font-size:10px;color:var(--dim2);flex:0 0 auto}
-</style>
-</head>
-<body>
-<div class="wrap">
-
-  <div class="hd">
-    <div class="badge-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#8fc0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3l7 3v5.5c0 4.3-2.9 8.2-7 9.5-4.1-1.3-7-5.2-7-9.5V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/>
-      </svg>
-    </div>
-    <div>
-      <h1>隐私护盾</h1>
-      <div class="sub">UID 防火墙 · 域名防护 · 实时域名</div>
-    </div>
-    <div class="spacer"></div>
-    <div class="pill" id="svcPill"><span class="dot off" id="svcDot"></span><span id="svcTxt">连接中</span></div>
-  </div>
-
-  <div class="alert" id="alert"></div>
-
-  <!-- 概览 -->
-  <section class="page on" id="page-home">
-    <div class="kpis">
-      <div class="kpi acc"><div class="v" id="k10">—</div><div class="l">近 10 分钟拦截 · <span id="k10b">—</span></div></div>
-      <div class="kpi"><div class="v" id="k60">—</div><div class="l">近 1 小时 · <span id="k60b">—</span></div></div>
-      <div class="kpi"><div class="v" id="kTot">—</div><div class="l">累计拦截包数</div></div>
-      <div class="kpi"><div class="v" id="kDom">—</div><div class="l">域名规则条数</div></div>
-    </div>
-
-    <div class="card">
-      <div class="ch">
-        <div class="t">趋势</div>
-        <div class="seg" style="margin-left:auto;width:150px" id="segRange">
-          <button data-r="24h" class="on">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button>
-        </div>
-      </div>
-      <canvas id="chart"></canvas>
-      <div class="note" id="chartNote">—</div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">最近拦截</div><div class="r">同目标已合并</div></div>
-      <div id="evHome"><div class="empty">加载中…</div></div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">实时域名</div><div class="r" id="obsHint">—</div></div>
-      <div id="domHome"><div class="empty">加载中…</div></div>
-    </div>
-  </section>
-
-  <!-- 拦截 -->
-  <section class="page" id="page-uid">
-    <div class="card">
-      <div class="ch"><div class="t">拦截目标</div><div class="r" id="uidHint">—</div></div>
-      <div id="targets"><div class="empty">加载中…</div></div>
-      <div class="note">点一行展开：上报端点、最后一次尝试、24h 活跃分钟数</div>
-    </div>
-  </section>
-
-  <!-- 域名 -->
-  <section class="page" id="page-dom">
-    <div class="card">
-      <div class="ch"><div class="t">域名防护引擎</div><div class="r" id="domState">—</div></div>
-      <div class="kpis" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:0">
-        <div class="kpi" style="padding:11px"><div class="v" id="dRules" style="font-size:19px">—</div><div class="l">规则</div></div>
-        <div class="kpi" style="padding:11px"><div class="v" id="dBlock" style="font-size:19px">—</div><div class="l">自定义封禁</div></div>
-        <div class="kpi" style="padding:11px"><div class="v" id="dAllow" style="font-size:19px">—</div><div class="l">自定义放行</div></div>
-      </div>
-      <div class="warnbox" id="hostsWarn"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn pri" id="domUpdate">更新规则源</button>
-        <button class="btn" id="domRebuild">重建 hosts</button>
-        <button class="btn" id="domToggle">启用/停用</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">规则源</div><div class="r">点开关启用</div></div>
-      <div id="srcList"><div class="empty">加载中…</div></div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">自定义规则</div></div>
-      <div class="field">
-        <input id="domInput" placeholder="输入域名，如 ads.example.com" autocapitalize="off" spellcheck="false">
-        <button class="btn pri mini" id="domBlockBtn">封禁</button>
-        <button class="btn mini" id="domAllowBtn">放行</button>
-      </div>
-      <div class="note">封禁会立即写入 hosts 并生效；放行优先级高于规则源。</div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">实时域名</div><div class="r" id="obsState">—</div></div>
-      <div id="domList"><div class="empty">暂无记录</div></div>
-      <div class="note">数据来自本机 DNS 查询（tcpdump 抓 A/AAAA 查询），点右侧按钮可一键封禁。</div>
-    </div>
-  </section>
-
-  <!-- 设置 -->
-  <section class="page" id="page-set">
-    <div class="card">
-      <div class="ch"><div class="t">防护设置</div></div>
-      <div class="row"><div class="k"><div class="n">放行局域网 / P2P</div><div class="d">关掉会连小米互传、投屏一起断</div></div><button class="sw" id="swLan"></button></div>
-      <div class="row"><div class="k"><div class="n">限制采集权限</div><div class="d">QUERY_ALL_PACKAGES / 使用统计 / 电话状态</div></div><button class="sw" id="swAppops"></button></div>
-      <div class="row"><div class="k"><div class="n">限制定位</div><div class="d">FINE / COARSE_LOCATION</div></div><button class="sw" id="swLoc"></button></div>
-      <div class="row" style="display:block">
-        <div class="k" style="margin-bottom:8px"><div class="n">拦截范围</div><div class="d">只拦指定 TCP 端口可减少副作用</div></div>
-        <div class="seg" id="segPorts">
-          <button data-p="" class="on">全协议</button><button data-p="443,80">443/80</button><button data-p="443">443</button>
-        </div>
-      </div>
-      <div class="row"><div class="k"><div class="n">实时域名观察</div><div class="d">tcpdump 抓 DNS 查询，仅记录域名</div></div><button class="sw" id="swObs"></button></div>
-      <div class="row"><div class="k"><div class="n">深浅色跟随系统</div><div class="d">关闭则固定深色</div></div><button class="sw" id="swAuto"></button></div>
-    </div>
-
-    <div class="card">
-      <div class="ch"><div class="t">目标管理</div></div>
-      <div class="field">
-        <input id="addPkg" placeholder="输入包名，如 com.example.app" autocapitalize="off" spellcheck="false">
-        <button class="btn pri mini" id="addBtn">添加</button>
-      </div>
-      <div class="note">UID 小于 10000 的系统共享 UID 会被拒绝。</div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn" id="exportBtn">导出采样 CSV</button>
-        <button class="btn" id="reloadBtn">重载服务</button>
-      </div>
-    </div>
-
-    <details class="card">
-      <summary>高级</summary>
-      <div style="margin-top:12px">
-        <div class="row"><div class="k"><div class="n">激进模式（禁用整包）</div><div class="d">pm disable-user，可能影响「设置-安全」</div></div><button class="sw" id="swHard"></button></div>
-        <div style="display:flex;gap:8px;margin:12px 0 10px">
-          <button class="btn mini" id="rulesBtn">规则</button>
-          <button class="btn mini" id="logsBtn">日志</button>
-        </div>
-        <pre id="out">—</pre>
-        <div class="note" id="meta">—</div>
-      </div>
-    </details>
-  </section>
-</div>
-
-<nav class="nav"><div class="navin">
-  <button data-pg="home" class="on">
-    <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>概览</button>
-  <button data-pg="uid">
-    <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.3-2.9 8.2-7 9.5-4.1-1.3-7-5.2-7-9.5V6l7-3z"/></svg>拦截</button>
-  <button data-pg="dom">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg>域名</button>
-  <button data-pg="set">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 00-1.7-1L14.5 3h-4l-.4 2.6a7 7 0 00-1.7 1l-2.3-1-2 3.4L6 11a7 7 0 000 2l-2 1.5 2 3.4 2.3-1a7 7 0 001.7 1l.4 2.6h4l.4-2.6a7 7 0 001.7-1l2.3 1 2-3.4-2-1.5a7 7 0 00.1-1z"/></svg>设置</button>
-</div></nav>
-
-<div class="toast" id="toast"></div>
-
-<script>
-(function(){
-"use strict";
-var API="/data/adb/modules/privacy_shield/common/api.sh";
-var S={st:null,series:null,ev:null,dom:null,recent:null,mode:"pkts",range:"24h",open:{},tab:"home",timer:null};
-
-var KNOW={
- "com.miui.guardprovider":["小米安全组件","反诈/云端检测：检测结果与设备信息上报",["（未扫描）"]],
- "com.mobiletools.systemhelper":["联通 SystemHelper","运营商定制服务上报",["dm.wo.com.cn"]],
- "com.qualcomm.qti.services.systemhelper":["高通 SystemHelper","系统共享 UID，已跳过",["（无）"]],
- "com.miui.analytics":["小米统计 OneTrack","IMEI/OAID/机型 + 应用安装卸载清单 + WiFi/基站",["tracking.miui.com/track/v1","sdkconfig.xiaomi.com"]],
- "com.miui.powerinsight":["耗电洞察","各应用使用时长/耗电/唤醒 + 系统日志",["power.pt.xiaomi.com/file/upload/zipFile2"]],
- "com.xiaomi.metoknlp":["网络定位","周边 WiFi/基站 + IMEI/OAID → 地图商",["aloc-modeldata.amap.com","adiu.amap.com","loc.map.baidu.com/statloc","analytics.map.qq.com"]],
- "com.miui.securityadd":["安全中心插件","安全检测与推广数据上报",["（未扫描）"]],
- "com.miui.cloudbackup":["小米云备份","备份元数据与设备信息 → 小米云",["（未扫描）"]]
-};
-
-var seq=0;
-function sh(cmd){
-  return new Promise(function(res){
-    var k=window.ksu;
-    if(!k||typeof k.exec!=="function"){res({ok:false,stdout:"",stderr:"NO_KSU"});return;}
-    var n="__g"+(++seq),done=false;
-    window[n]=function(e,o,er){ if(done)return; done=true; delete window[n]; res({ok:e===0,stdout:o||"",stderr:er||""}); };
-    try{k.exec(cmd,JSON.stringify({cwd:"/"}),n);}catch(ex){ if(!done){done=true;delete window[n];res({ok:false,stdout:"",stderr:String(ex)});} }
-  });
-}
-function api(name,args){
-  var c=API+" "+name+(args&&args.length?" "+args.join(" "):"");
-  return sh(c).then(function(r){
-    var s=(r.stdout||"").trim(), i=s.indexOf("{");
-    if(i<0) throw new Error((r.stderr||s||"无输出").slice(0,140));
-    return JSON.parse(s.slice(i));
-  });
-}
-function dom(tag,args){
-  var c=API+" dom "+tag+(args&&args.length?" "+args.join(" "):"");
-  return sh(c).then(function(r){
-    var s=(r.stdout||"").trim(), i=s.indexOf("{");
-    if(i<0) throw new Error((r.stderr||s||"无输出").slice(0,140));
-    return JSON.parse(s.slice(i));
-  });
-}
-function el(id){return document.getElementById(id);}
-function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-function fmtN(n){n=n||0;if(n>=1e6)return(n/1e6).toFixed(n>=1e7?0:1)+"M";if(n>=1e4)return(n/1e3).toFixed(1)+"k";return String(n);}
-function fmtB(b){b=b||0;if(b<1024)return b+" B";if(b<1048576)return(b/1024).toFixed(1)+" KB";if(b<1073741824)return(b/1048576).toFixed(1)+" MB";return(b/1073741824).toFixed(2)+" GB";}
-function fmtDur(s){if(!s||s<0)return"—";if(s<60)return s+" 秒";if(s<3600)return Math.floor(s/60)+" 分钟";if(s<86400)return(s/3600).toFixed(1)+" 小时";return(s/86400).toFixed(1)+" 天";}
-function pad(x){return(x<10?"0":"")+x;}
-function isToday(t){var d=new Date(t*1000),n=new Date();return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();}
-function clock(t){if(!t)return"—";var d=new Date(t*1000),h=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());return isToday(t)?h:(pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+h);}
-function rel(t){var s=Math.floor(Date.now()/1000)-t;if(s<60)return"刚刚";if(s<3600)return Math.floor(s/60)+" 分钟前";if(s<86400)return Math.floor(s/3600)+" 小时前";return Math.floor(s/86400)+" 天前";}
-var tt=null;
-function toast(m,err){var t=el("toast");t.textContent=m;t.className="toast show"+(err?" err":"");clearTimeout(tt);tt=setTimeout(function(){t.className="toast";},2600);}
-
-/* ---- 主题 ---- */
-function applyTheme(auto){
-  var root=document.documentElement;
-  if(!auto){root.setAttribute("data-theme","dark");return;}
-  var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
-  root.setAttribute("data-theme",dark?"dark":"light");
-}
-var autoTheme=(function(){try{return localStorage.getItem("ps.autoTheme")!=="0";}catch(e){return true;}})();
-applyTheme(autoTheme);
-
-/* ---- 概览 ---- */
-function renderStatus(d){
-  S.st=d;
-  var t=d.totals||{pkts:0}, w10=d.win10||{pkts:0}, w60=d.win60||{pkts:0};
-  el("k10").textContent=fmtN(w10.pkts); el("k10b").textContent=fmtB(w10.bytes);
-  el("k60").textContent=fmtN(w60.pkts); el("k60b").textContent=fmtB(w60.bytes);
-  el("kTot").textContent=fmtN(t.pkts);
-  var on=!!d.pid;
-  el("svcDot").className="dot "+(on?"on":"off");
-  el("svcTxt").textContent=on?("运行中"):"未运行";
-  var a=d.alert||{},bx=el("alert");
-  if(a.missing_sec>=(a.alert_after||120)){bx.className="alert show";bx.textContent="⚠ 拦截规则缺失 "+fmtDur(a.missing_sec)+"，正在自动修复";}
-  else bx.className="alert";
-  renderTargets(d); syncSwitches(d);
-}
-function renderTargets(d){
-  var list=d.targets||[];
-  if(!list.length){el("targets").innerHTML='<div class="empty">没有目标</div>';return;}
-  var max=1; list.forEach(function(x){if((x.acc_pkts||0)>max)max=x.acc_pkts;});
-  var h="";
-  list.forEach(function(x){
-    var st,cls;
-    if(x.installed!=1){st="未安装";cls="warn";}
-    else if(x.guard==1){st="跳过(系统UID)";cls="warn";}
-    else if(x.rule4==1||x.rule6==1){st="拦截中";cls="ok";}
-    else {st="规则缺失";cls="err";}
-    var m=KNOW[x.pkg]||["","未收录该目标的采集内容",[]];
-    var pct=Math.round(((x.acc_pkts||0)/max)*100);
-    h+='<div class="trow'+(S.open[x.pkg]?" open":"")+'" data-pkg="'+esc(x.pkg)+'">'
-     +'<div class="top"><div class="main">'
-     +'<div class="nm">'+esc(m[0]||x.pkg.split(".").pop())+'<span class="badge '+cls+'">'+st+'</span></div>'
-     +'<div class="pk">'+esc(x.pkg)+' · uid '+esc(x.uid||"?")+'</div>'
-     +'<div class="ds">'+esc(m[1])+'</div>'
-     +'<div class="meter"><i style="width:'+pct+'%"></i></div></div>'
-     +'<div class="num"><b>'+fmtN(x.acc_pkts||0)+'</b><span>'+fmtB(x.acc_bytes||0)+'</span></div></div>'
-     +'<div class="detail">'
-     +'<div class="kv"><span>最后尝试</span><b>'+(x.last_t?clock(x.last_t)+"（"+rel(x.last_t)+"）":"无记录")+'</b></div>'
-     +'<div class="kv"><span>24h 活跃</span><b>'+(x.active_min||0)+' 分钟</b></div>'
-     +'<div class="kv"><span>当前计数</span><b>'+fmtN(x.cur_pkts||0)+' 包 / '+fmtB(x.cur_bytes||0)+'</b></div>'
-     +'<div class="kv"><span>上报端点</span></div><div class="chips">'
-     +(m[2]||[]).map(function(e){return '<span class="chip">'+esc(e)+'</span>';}).join("")
-     +'</div></div></div>';
-  });
-  el("targets").innerHTML=h;
-  var miss=list.filter(function(x){return x.installed==1&&x.guard!==1&&x.rule4!=1&&x.rule6!=1;});
-  el("uidHint").textContent=miss.length?(miss.length+" 个缺规则"):("快检 "+(d.fast||5)+"s");
-}
-function renderEvents(d){
-  S.ev=d; var ev=(d&&d.events)||[];
-  var box=el("evHome");
-  if(!ev.length){box.innerHTML='<div class="empty">暂无拦截记录</div>';return;}
-  var h="";
-  ev.slice(0,5).forEach(function(e){
-    var m=KNOW[e.pkg], nm=m?m[0]:(e.pkg||"");
-    var span=(e.t_end&&e.t_end>e.t)?("起 "+clock(e.t)+" · 持续 "+fmtDur(e.t_end-e.t)):clock(e.t);
-    h+='<div class="ev"><div class="l1"><div class="tm">'+clock(e.t)+'</div><div class="nm">'+esc(nm)
-     +'</div><div class="va">'+fmtN(e.pkts)+' 包 · '+fmtB(e.bytes)+'</div></div><div class="l2">'+span+'</div></div>';
-  });
-  box.innerHTML=h;
-}
-function drawChart(){
-  var cv=el("chart"), d=S.series, dpr=window.devicePixelRatio||1;
-  var w=cv.clientWidth||320,h=cv.clientHeight||132;
-  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
-  var g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
-  var pts=(d&&d.points)||[];
-  if(!pts.length){el("chartNote").textContent="暂无数据";return;}
-  var key=S.mode==="bytes"?"bytes":"pkts", max=0,sum=0;
-  pts.forEach(function(x){var v=x[key]||0;if(v>max)max=v;sum+=v;});
-  var padB=16,cw=w/pts.length;
-  g.strokeStyle="rgba(255,255,255,.10)";g.beginPath();g.moveTo(0,h-padB+.5);g.lineTo(w,h-padB+.5);g.stroke();
-  pts.forEach(function(x,i){
-    var v=x[key]||0, bh=max>0?(v/max)*(h-padB-8):0;
-    if(v>0&&bh<2)bh=2;
-    var xx=i*cw+cw*.2, bw=Math.max(2,cw*.6);
-    if(v>0){var gr=g.createLinearGradient(0,h-padB-bh,0,h-padB);gr.addColorStop(0,"#5aa4ff");gr.addColorStop(1,"#1e63d0");
-      g.fillStyle=gr;g.fillRect(xx,h-padB-bh,bw,bh);}
-    else {g.fillStyle="rgba(255,255,255,.07)";g.fillRect(xx,h-padB-2,bw,2);}
-  });
-  g.fillStyle="rgba(255,255,255,.35)";g.font="10px -apple-system,sans-serif";g.textAlign="center";
-  var step=Math.ceil(pts.length/5);
-  for(var i=0;i<pts.length;i+=step){
-    var dt=new Date(pts[i].t*1000);
-    g.fillText(S.range==="24h"?pad(dt.getHours())+":00":(pad(dt.getMonth()+1)+"/"+pad(dt.getDate())), i*cw+cw/2, h-3);
-  }
-  el("chartNote").textContent=(S.range==="24h"?"24 小时":S.range==="7d"?"7 天":"30 天")+"合计："+
-    (S.mode==="bytes"?fmtB(sum):fmtN(sum)+" 包")+(max>0?"，峰值 "+(S.mode==="bytes"?fmtB(max):fmtN(max)+" 包"):"");
-}
-
-/* ---- 域名 ---- */
-function renderDom(d){
-  S.dom=d;
-  var e=d.engine||{}, o=d.observe||{};
-  el("dRules").textContent=fmtN(e.rules||0);
-  el("dBlock").textContent=d.custom?d.custom.block||0:0;
-  el("dAllow").textContent=d.custom?d.custom.allow||0:0;
-  el("kDom").textContent=fmtN(e.rules||0);
-  var st=[];
-  if(e.enabled==1) st.push("已启用"); else st.push("已停用");
-  if(e.mounted==1) st.push("已挂载");
-  el("domState").textContent=st.join(" · ");
-  var wb=el("hostsWarn");
-  if(e.mounted!=1&&e.hosts_occupied==1){
-    wb.className="warnbox show";
-    wb.textContent="hosts 已被其它模块（如 XGuard）接管，域名层无法挂载。请在那边关闭防护或卸载后再启用。";
-  } else wb.className="warnbox";
-  el("obsState").textContent=(o.running?"观察中":"未运行")+" · 今日 "+fmtN(o.today||0)+" 次";
-  el("obsHint").textContent=(o.running?"观察中":"已停")+" · "+fmtN(o.unique||0)+" 域名";
-}
-function renderSources(d){
-  var list=(d&&d.sources)||[];
-  if(!list.length){el("srcList").innerHTML='<div class="empty">无源</div>';return;}
-  var h="";
-  list.forEach(function(s){
-    h+='<div class="srcrow"><div class="k"><div class="n">'+esc(s.name)+'</div><div class="d">'
-     +fmtN(s.count||0)+' 条 · '+(s.updated?clock(s.updated):"未更新")+'</div></div>'
-     +'<button class="sw'+(s.enabled==1?" on":"")+'" data-src="'+esc(s.id)+'" data-en="'+s.enabled+'"></button></div>';
-  });
-  el("srcList").innerHTML=h;
-}
-function renderRecent(d){
-  S.recent=d; var list=(d&&d.recent)||[];
-  var h="";
-  if(!list.length){
-    h='<div class="empty">暂无观察记录（开关在设置里，或刚开启还没流量）</div>';
-  } else {
-    list.slice(0,14).forEach(function(r){
-      var st=r.state==="blocked"?'<span class="badge ok" style="margin:0">已拦</span>':
-             r.state==="allowed"?'<span class="badge warn" style="margin:0">放行</span>':'';
-      h+='<div class="domrow"><div class="d">'+esc(r.domain)+'</div>'+st
-       +'<div class="t">'+rel(r.t)+'</div>'
-       +'<button class="btn mini" data-block="'+esc(r.domain)+'">封禁</button></div>';
-    });
-  }
-  el("domHome").innerHTML=h;
-  el("domList").innerHTML=h.replace(/data-block/g,"data-block");
-}
-function syncSwitches(d){
-  setSw("swLan",d.lan_allow==1); setSw("swAppops",d.restrict_appops==1); setSw("swLoc",d.restrict_location==1);
-  setSw("swHard",d.hard_disable==1);
-  setSw("swObs",S.dom&&S.dom.observe&&S.dom.observe.enabled==1?1:0);
-  setSw("swAuto",autoTheme?1:0);
-  document.querySelectorAll("#segPorts button").forEach(function(b){
-    b.className=(String(b.getAttribute("data-p"))===String(d.ports||""))?"on":"";
-  });
-  el("meta").textContent="后端 "+(d.fw||"?")+" · 快检 "+(d.fast||5)+"s · 对齐 "+(d.interval||60)+"s · 采样 "+
-    (d.active_iv||15)+"/"+(d.idle_iv||120)+"s · 数据 "+(d.stats_dir||"");
-}
-function setSw(id,on){var e=el(id);if(e)e.className="sw"+(on?" on":"");}
-
-/* ---- 动作 ---- */
-function act(fn,ok){return fn().then(function(r){ if(r&&r.ok===false){toast(r.msg||"失败",true);return;} toast(ok||(r&&r.msg)||"完成"); return refresh(true);})
-  .catch(function(e){toast("失败："+e.message,true);});}
-function refresh(showErr){
-  if(!window.ksu){el("svcTxt").textContent="预览模式";return Promise.resolve();}
-  return Promise.all([
-    api("status").then(renderStatus),
-    api("series",[S.range]).then(function(d){S.series=d;drawChart();}),
-    api("events").then(renderEvents),
-    dom("status").then(renderDom).catch(function(){}),
-    dom("sources").then(renderSources).catch(function(){}),
-    dom("recent",["30"]).then(renderRecent).catch(function(){})
-  ]).catch(function(e){ if(showErr)toast("读取失败："+e.message,true); el("svcTxt").textContent="读取失败"; });
-}
-
-/* ---- 事件 ---- */
-document.querySelectorAll(".navin button").forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll(".navin button").forEach(function(x){x.className="";});
-    b.className="on"; S.tab=b.getAttribute("data-pg");
-    document.querySelectorAll(".page").forEach(function(p){p.className="page";});
-    el("page-"+S.tab).className="page on";
-    if(S.tab==="home")setTimeout(drawChart,30);
-    window.scrollTo({top:0,behavior:"smooth"});
-  };
-});
-document.querySelectorAll("#segRange button").forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll("#segRange button").forEach(function(x){x.className="";});
-    b.className="on"; S.range=b.getAttribute("data-r");
-    api("series",[S.range]).then(function(d){S.series=d;drawChart();});
-  };
-});
-el("targets").addEventListener("click",function(e){
-  var row=e.target.closest&&e.target.closest(".trow"); if(!row)return;
-  var p=row.getAttribute("data-pkg"); S.open[p]=!S.open[p];
-  row.className="trow"+(S.open[p]?" open":"");
-});
-el("srcList").addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest("button[data-src]"); if(!b)return;
-  var id=b.getAttribute("data-src"), en=b.getAttribute("data-en")=="1"?0:1;
-  act(function(){return dom("togglesrc",[id,String(en)]);}, en?"已启用":"已停用");
-});
-el("domHome").addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest("button[data-block]"); if(!b)return;
-  var d=b.getAttribute("data-block");
-  act(function(){return dom("block",[d]);},"已封禁 "+d);
-});
-el("domUpdate").onclick=function(){ toast("开始更新规则源…"); act(function(){return dom("update",["all"]);},"规则已更新"); };
-el("domRebuild").onclick=function(){ act(function(){return dom("rebuild");},"hosts 已重建"); };
-el("domToggle").onclick=function(){
-  var on=S.dom&&S.dom.engine&&S.dom.engine.enabled==1?0:1;
-  act(function(){return dom("toggle",[String(on)]);}, on?"域名层已启用":"域名层已停用");
-};
-el("domBlockBtn").onclick=function(){
-  var v=el("domInput").value.trim(); if(!v){toast("请输入域名",true);return;}
-  act(function(){return dom("block",[v]);},"已封禁 "+v).then(function(){el("domInput").value="";});
-};
-el("domAllowBtn").onclick=function(){
-  var v=el("domInput").value.trim(); if(!v){toast("请输入域名",true);return;}
-  act(function(){return dom("allow",[v]);},"已放行 "+v).then(function(){el("domInput").value="";});
-};
-el("swLan").onclick=function(){act(function(){return api("set",["LAN_ALLOW",S.st.lan_allow==1?0:1]);},"已保存");};
-el("swAppops").onclick=function(){act(function(){return api("set",["RESTRICT_APPOPS",S.st.restrict_appops==1?0:1]);},"已保存");};
-el("swLoc").onclick=function(){act(function(){return api("set",["RESTRICT_LOCATION",S.st.restrict_location==1?0:1]);},"已保存");};
-el("swHard").onclick=function(){
-  var next=S.st.hard_disable==1?0:1;
-  if(next&&!confirm("激进模式会直接禁用整个包，可能影响「设置-安全」。确定？"))return;
-  act(function(){return api("set",["HARD_DISABLE",next]);},"已保存");
-};
-el("swObs").onclick=function(){
-  var cur=S.dom&&S.dom.observe&&S.dom.observe.enabled==1?0:1;
-  act(function(){return dom("observe",[String(cur)]);}, cur?"观察已开启":"观察已关闭");
-};
-el("swAuto").onclick=function(){
-  autoTheme=!autoTheme;
-  try{localStorage.setItem("ps.autoTheme",autoTheme?"1":"0");}catch(e){}
-  applyTheme(autoTheme); setSw("swAuto",autoTheme?1:0);
-};
-document.querySelectorAll("#segPorts button").forEach(function(b){
-  b.onclick=function(){ var p=b.getAttribute("data-p")||""; act(function(){return api("set",["BLOCK_PORTS",p]);}, p?("只拦端口 "+p):"已切回全协议"); };
-});
-el("addBtn").onclick=function(){
-  var v=el("addPkg").value.trim(); if(!v){toast("请输入包名",true);return;}
-  act(function(){return api("add",[v]);},"已添加").then(function(){el("addPkg").value="";});
-};
-el("exportBtn").onclick=function(){
-  api("export").then(function(r){ toast(r.ok?("已导出："+r.path):(r.msg||"导出失败"), !r.ok); })
-   .catch(function(e){toast("导出失败："+e.message,true);});
-};
-el("reloadBtn").onclick=function(){act(function(){return api("reload");},"服务已重载");};
-el("rulesBtn").onclick=function(){sh(API+" rules").then(function(r){el("out").textContent=r.stdout||r.stderr||"(空)";});};
-el("logsBtn").onclick=function(){sh(API+" logs").then(function(r){el("out").textContent=r.stdout||r.stderr||"(空)";});};
-if(window.matchMedia){ try{ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){applyTheme(autoTheme);}); }catch(e){} }
-
-if("serviceWorker" in navigator){ try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){} }
-
-refresh();
-S.timer=setInterval(function(){ if(!document.hidden)refresh(); },15000);
-document.addEventListener("visibilitychange",function(){
-  if(document.hidden){clearInterval(S.timer);S.timer=null;}
-  else if(!S.timer){refresh();S.timer=setInterval(function(){refresh();},15000);}
-});
-})();
-</script>
-</body>
-</html>
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre><form method="dialog"><button class="primary full">关闭</button></form></dialog><dialog id="root-dialog" class="glass" aria-labelledby="root-title"><div class="root-mark"><svg><use href="#i-shield"/></svg></div><h2 id="root-title">允许 隐私护盾 使用 Root</h2><p>应用防护规则、管理开屏广告与查看连接域名，需要 Root 权限。</p><p>点击下方按钮后，请在 Root 管理器的授权窗口中选择「允许」。</p><div class="permission-row"><b>无障碍服务</b><span id="root-accessibility-state">检查中</span><button id="root-open-accessibility" class="secondary">打开无障碍设置</button></div><p class="muted micro">首次打开会依次申请运行权限和无障碍服务。订阅下载不需要无障碍，规则执行需要启用 隐私护盾。</p><p id="root-status" class="root-status micro" role="status"></p><div class="actions"><button id="root-later">稍后</button><button id="root-authorize" class="primary">授权并连接</button></div></dialog>
+<dialog id="app-update-dialog" class="glass" aria-labelledby="app-update-title"><h2 id="app-update-title">发现 隐私护盾 新版本</h2><p id="app-update-version"></p><p id="app-update-help"></p><div class="actions"><form method="dialog"><button autofocus>稍后</button></form><button id="app-update-download" class="primary">下载更新</button></div></dialog>
+<dialog id="check-dialog" class="glass" aria-labelledby="check-title"><div class="dialog-heading"><h2 id="check-title">防护检查</h2><form method="dialog"><button class="icon-button" aria-label="关闭检查结果">×</button></form></div><p id="check-state" role="status">正在检查防护…</p><details id="check-details"><summary>查看详细诊断</summary><pre id="test-result" hidden></pre></details><form method="dialog"><button class="primary full">完成</button></form></dialog><dialog id="logs-dialog" class="glass" aria-labelledby="logs-title"><div class="dialog-heading"><h2 id="logs-title">运行日志</h2><form method="dialog"><button class="icon-button" aria-label="关闭日志">×</button></form></div><p id="logs-state" class="muted micro" role="status"></p><div id="log-summary" class="log-summary" hidden></div><label id="log-filter-label" class="log-filter" for="log-filter" hidden>筛选记录<select id="log-filter"><option value="all">全部</option><option value="attention">需要留意</option></select></label><ol id="log-events" class="log-events" aria-label="最近记录"></ol><details id="log-details" hidden><summary>查看原始记录</summary><pre id="log-output"></pre></details><form method="dialog"><button class="primary full">完成</button></form></dialog>
+<dialog id="scan-depth-dialog" class="glass" aria-labelledby="scan-depth-title"><div class="dialog-heading"><h2 id="scan-depth-title">选择扫描深度</h2><form method="dialog"><button class="icon-button" aria-label="关闭扫描深度选择">×</button></form></div><p>选择目录查找的层数，仅影响候选发现；扫描后仍需手动添加规则。</p><div class="depth-options" role="group" aria-label="扫描深度选项"><button class="depth-option" data-depth="6" aria-pressed="false"><span class="depth-number">6<small>层</small></span><span><b>快速扫描</b><small>先查找常见位置，耗时较少</small></span><span class="depth-check">✓</span></button><button class="depth-option" data-depth="8" aria-pressed="true"><span class="depth-number">8<small>层</small></span><span><b>标准扫描 <em>推荐</em></b><small>兼顾扫描耗时与目录覆盖</small></span><span class="depth-check">✓</span></button><button class="depth-option" data-depth="12" aria-pressed="false"><span class="depth-number">12<small>层</small></span><span><b>深入扫描</b><small>查找更深目录，可能需要更久</small></span><span class="depth-check">✓</span></button></div><form method="dialog"><button class="secondary full">取消</button></form></dialog><dialog id="interval-dialog" class="glass" aria-labelledby="interval-title"><div class="dialog-heading"><h2 id="interval-title">自动更新间隔</h2><form method="dialog"><button class="icon-button" aria-label="关闭更新间隔选择">×</button></form></div><p id="interval-note">后台按所选间隔检查规则源，网络不可用时稍后重试。</p><div id="interval-options" class="interval-options" role="group" aria-label="更新间隔选项"></div><p id="interval-state" class="micro" role="status"></p><div class="actions"><button id="interval-cancel">取消</button><button id="interval-save" class="primary">保存</button></div></dialog><dialog id="health-dialog" class="glass" aria-labelledby="health-title"><div class="dialog-heading"><h2 id="health-title">运行健康检查</h2><form method="dialog"><button class="icon-button" aria-label="关闭运行检查">×</button></form></div><p id="health-result" role="status">正在检查…</p><div id="health-items" class="health-items"></div><form method="dialog"><button class="primary full">完成</button></form></dialog><dialog id="rule-update-dialog" class="glass" aria-labelledby="rule-update-title"><div class="dialog-heading"><h2 id="rule-update-title">规则更新结果</h2><form method="dialog"><button class="icon-button" aria-label="关闭更新结果">×</button></form></div><p id="rule-update-state" role="status">正在下载与核对规则…</p><div id="rule-update-summary" class="health-items"></div><form method="dialog"><button class="primary full">完成</button></form></dialog></body></html>
