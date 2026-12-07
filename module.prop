@@ -1,6 +1,6 @@
 id=privacy_shield
 name=隐私护盾【组件上传拦截】
-version=v1.10.0
-versionCode=16
+version=v1.11.0
+versionCode=17
 author=aplm123
 description=按 UID 拦截预装组件公网出站（放行局域网/P2P）+ 自建域名防护引擎（多源订阅、自定义黑白名单、hosts 挂载）+ 实时域名观察（tcpdump 抓 DNS）。共享系统 UID 自动跳过，5 秒自愈，自适应采样，玻璃风格数据面板。
