@@ -54,7 +54,7 @@ cmd_status() {
     sum="已关闭"
     enj=false
   fi
-  printf '{"version":"v1.9.0","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
+  printf '{"version":"v1.9.1","root":"ksu","safe_mode":false,"daemon":"running","app_install":"","features":[{"id":"shield","name":"隐私护盾","icon":"shield-check","enabled":%s,"conflict":"","conflict_reason":"","summary":"%s","health":"ok","pause_until":0}]}\n' "$enj" "$(j "$sum")"
 }
 
 cmd_list() {
@@ -151,6 +151,37 @@ cmd_uid() {
   printf '{"ok":true,"status":%s,"events":%s}\n' "$st" "$ev"
 }
 
+cmd_config_get() {
+  printf '{"guard":%s,"proxy_yield":%s,"hide":%s,"mount_mode":"%s","hosts_max":%s,"interval_h":%s}\n' \
+    "$(dg_conf_get guard 0)" "$(dg_conf_get proxy_yield 0)" "$(dg_conf_get hide_apps 0)" \
+    "$(dg_conf_get mount_mode bind)" "$(dg_conf_get max_rules 300000)" "$(dg_conf_get interval_h 24)"
+}
+
+cmd_config_set() {
+  k="$1"; v="$2"
+  case "$k" in
+    hosts_max|max_rules) dg_conf_set max_rules "$v" ;;
+    mount_mode|guard|proxy_yield|hide|interval_h) dg_conf_set "$k" "$v" ;;
+    *) dg_conf_set "$k" "$v" ;;
+  esac
+  echo '{"ok":true}'
+}
+
+cmd_sources_edit() {
+  act="$1"; u="$2"
+  case "$act" in
+    add)
+      [ -z "$u" ] && { echo '{"ok":false}'; exit 0; }
+      id="custom$(echo $u | md5sum | cut -c1-8)"
+      echo "$id|自定义|$u|1" >> "$SRC_CONF"
+      dg_update "$id" >/dev/null 2>&1; dg_build >/dev/null 2>&1; echo '{"ok":true}' ;;
+    remove)
+      awk -F"|" -v u="$u" '$1!=u' "$SRC_CONF" > "$SRC_CONF.tmp" && mv "$SRC_CONF.tmp" "$SRC_CONF"
+      dg_build >/dev/null 2>&1; echo '{"ok":true}' ;;
+    *) echo '{"ok":true}' ;;
+  esac
+}
+
 case "$1" in
   status)  cmd_status ;;
   list)    cmd_list ;;
@@ -165,14 +196,13 @@ case "$1" in
   state)
     cmd_stats ;;
   config)
-    if [ -n "$3" ]; then dg_conf_set "$2" "$3"; echo "ok"; else
-      printf '{"guard":0,"proxy_yield":0,"hide":0,"mount_mode":"auto","hosts_max":%s}\n' "$(dg_conf_get max_rules 300000)"
-    fi ;;
+    if [ -n "$3" ]; then cmd_config_set "$2" "$3"; else cmd_config_get; fi ;;
   run)
     [ "$2" = "shield" ] || exit 1
     shift 2
     case "$1" in
       uid)      cmd_uid ;;
+      apps)     echo x27{"apps":[]}x27 ;;
       stats)    cmd_stats ;;
       allow)
         if [ "$2" = "add" ]; then dg_add_allow "$3" >/dev/null 2>&1; echo '{"ok":true}'
@@ -202,5 +232,6 @@ case "$1" in
       guard)    echo '{"ok":true}' ;;
       *)        echo '{"ok":true}' ;;
     esac ;;
+  apps)    echo '{"apps":[]}' ;;
   *) echo '{"ok":false,"msg":"unknown command"}' ;;
 esac
