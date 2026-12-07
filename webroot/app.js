@@ -11,8 +11,7 @@ let recoveryExpiryChecked = 0;
 let activeTab = 'home';
 let pauseTimer;
 const sectionPages = [
-  [['activity', '域名记录'], ['sources', '规则订阅']],
-  [['splash', '缓存锁定'], ['gkd', '自动跳过 · GKD']]
+  [['activity', '域名记录'], ['sources', '规则订阅']]
 ];
 function installSectionNavigation() {
   for (const pages of sectionPages) {
@@ -32,7 +31,10 @@ function installSectionNavigation() {
         };
         group.append(control);
       }
-      element(page).querySelector('.page-heading').before(group);
+      const host = element(page);
+      if (!host) continue;
+      const heading = host.querySelector('.page-heading');
+      if (heading) heading.before(group);
     }
   }
 }
@@ -43,6 +45,7 @@ const appInfo = new Map();
 const appNames = { 'com.xunlei.downloadprovider':'迅雷', 'com.chaoxing.mobile':'学习通', 'com.chinamobile.mcloud':'中国移动云盘', 'tv.danmaku.bili':'哔哩哔哩', 'com.zhihu.android':'知乎', 'com.autonavi.minimap':'高德地图', 'com.taobao.idlefish':'闲鱼', 'com.tencent.mobileqq':'QQ', 'com.netease.cloudmusic':'网易云音乐', 'cn.kuwo.player':'酷我音乐', 'cn.damai':'大麦', 'cn.missevan':'猫耳FM', 'com.sf.activity':'顺丰速运', 'com.anjuke.android.app':'安居客', 'com.mihoyo.hyperion':'米游社', 'com.umetrip.android.msky.app':'航旅纵横', 'ctrip.android.view':'携程旅行', 'com.hexin.plat.android':'同花顺', 'com.cn21.ecloud':'天翼云盘', 'com.xiaomi.smarthome':'米家' };
 let gkdBusy = false;
 function installGkdPage() {
+  if (!element('gkd')) return;
   if (!element('gkd')) {
     const page = document.createElement('section'); page.id = 'gkd'; page.className = 'page'; page.hidden = true;
     page.innerHTML = '<div class="page-heading"><p class="eyebrow">GKD UI RULES</p><h1>自动跳过，按订阅选择。</h1><p class="muted">规则来源逐项启停，也可以下载自己的 HTTPS GKD 订阅。</p></div><article class="notice featured-support"><label class="row" for="gkd-hide-recents"><span><b>隐藏最近任务</b><small id="gkd-recents-state">从系统最近任务列表中隐藏 XGuard</small></span><input id="gkd-hide-recents" type="checkbox" role="switch"></label></article><article class="notice"><b>权限状态</b><p id="gkd-state" class="muted micro"></p><div class="row"><span><b>Root</b><small id="permission-root-state"></small></span></div><div class="row"><span><b>无障碍服务</b><small id="permission-accessibility-state"></small></span><button id="permission-accessibility" class="secondary">授权无障碍</button></div><label class="row" for="gkd-accessibility-guard"><span><b>无障碍守护</b><small>每 2 分钟检查一次，掉线后尝试恢复 XGuard 服务</small></span><input id="gkd-accessibility-guard" type="checkbox" role="switch"></label><button id="gkd-authorize" class="secondary full">打开首次权限向导</button></article><article class="card list" id="gkd-source-list"></article><article class="card"><label for="gkd-source-url">在线 GKD 订阅地址</label><input id="gkd-source-url" type="url" placeholder="https://example.com/gkd.json5" autocapitalize="off" spellcheck="false"><button id="gkd-source-add" class="primary full">下载并添加订阅</button><button id="gkd-update" class="secondary full">更新已勾选订阅</button><p id="gkd-download-state" class="muted micro" role="status"></p><p class="muted micro">只导入可安全解析的开屏规则；复杂关系、前置条件和不支持属性会整条跳过。</p></article><p id="gkd-last-action" class="muted micro"></p>';
@@ -304,7 +307,7 @@ async function refresh() {
   element('toggle').disabled = false; element('toggle').setAttribute('aria-checked', String(feature.enabled));
   element('protection-title').textContent = status.safe_mode ? '安全模式' : Number(feature.pause_until)>0 ? '防护临时暂停' : feature.enabled ? '防护已开启' : '防护已暂停';
   element('summary').textContent = feature.summary || '尚无状态';
-  element('connection').textContent = status.safe_mode ? '安全模式已开启' : Number(feature.pause_until)>0 ? 'XGuard 防护临时暂停' : feature.enabled ? 'XGuard 防护已开启' : '防护已关闭';
+  element('connection').textContent = status.safe_mode ? '安全模式已开启' : Number(feature.pause_until)>0 ? '隐私护盾临时暂停' : feature.enabled ? '隐私护盾已开启' : '防护已关闭';
   const warning = feature.conflict_reason || (feature.conflict ? '模块冲突：' + feature.conflict : '') || (feature.health !== 'ok' ? feature.health : '') || (status.safe_mode ? '关闭安全模式并重启后可恢复防护。' : '');
   element('warning').textContent = warning; element('warning').hidden = !warning;
   element('runtime').textContent = 'Root：' + status.root + ' · 守护进程：' + status.daemon;
