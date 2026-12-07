@@ -84,32 +84,51 @@ cmd_status() {
   set -- $(win_sum 600);  w10p=$1; w10b=$2
   set -- $(win_sum 3600); w60p=$1; w60b=$2
 
-  MAP=$(uid_stats_map "$NOW")
 
   pid=$(svc_pid)
   [ -n "$pid" ] && pidjson="\"$pid\"" || pidjson="null"
   ps_fw_detect >/dev/null 2>&1; fw="$PS_FW"
 
-  t=""; sep=""
-  for pkg in $TARGET_PACKAGES; do
-    u=$(ps_get_uid "$pkg"); inst=$(is_installed "$pkg")
-    guard=0; r4=0; r6=0; cp=0; cb=0; ap=0; ab=0; lt=0; am=0
-    case "$u" in ''|*[!0-9]*) ;; *)
-      [ "$u" -lt "$GUARD_UID_MIN" ] && guard=1
-      r4=$(have4 "$u"); r6=$(have6 "$u")
-      a=$(cur4 "$u"); set -- $a; p4=${1:-0}; y4=${2:-0}
-      b=$(cur6 "$u"); set -- $b; p6=${1:-0}; y6=${2:-0}
-      cp=$((p4 + p6)); cb=$((y4 + y6))
-      line=$(grep -m1 "^$u " "$TOTALS" 2>/dev/null)
-      [ -n "$line" ] && { ap=$(echo "$line" | awk '{print $2+0}'); ab=$(echo "$line" | awk '{print $3+0}'); }
-      ml=$(echo "$MAP" | grep -m1 "^$u ")
-      [ -n "$ml" ] && { lt=$(echo "$ml" | awk '{print $2}'); am=$(echo "$ml" | awk '{print $3}'); }
-      ;;
-    esac
-    t="$t$sep{\"pkg\":\"$(jesc "$pkg")\",\"uid\":\"$u\",\"installed\":$inst,\"guard\":$guard,\"rule4\":$r4,\"rule6\":$r6,\"cur_pkts\":$cp,\"cur_bytes\":$cb,\"acc_pkts\":$ap,\"acc_bytes\":$ab,\"last_t\":$lt,\"active_min\":$am}"
-    sep=","
-  done
+  # 一次性抓两张表的计数快照，避免每个 UID 全表枚举
+  SNAP4="/data/local/tmp/_ps_snap4.$$"
+  SNAP6="/data/local/tmp/_ps_snap6.$$"
+  iptables -L OUTPUT -n -v 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="UID" && $(i+1)=="match"){print $(i+2), $1, $2; break}}' > "$SNAP4" 2>/dev/null
+  ip6tables -L OUTPUT -n -v 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="UID" && $(i+1)=="match"){print $(i+2), $1, $2; break}}' > "$SNAP6" 2>/dev/null
 
+  t=$(TARGETS="$TARGET_PACKAGES" awk -v now="$NOW" -v guardmin="$GUARD_UID_MIN" '
+    FILENAME ~ /\/uids$/ { uidc[$1]=$2; next }
+    FILENAME ~ /\/totals$/ { acc[$1]=$2; accb[$1]=$3; next }
+    FILENAME ~ /_ps_snap4/ { s4[$1]=$2; s4b[$1]=$3; next }
+    FILENAME ~ /_ps_snap6/ { s6[$1]=$2; s6b[$1]=$3; next }
+    FILENAME ~ /samples\.csv$/ {
+      c = split($0, F, ",")
+      if (c >= 2) {
+        last[F[2]] = F[1]
+        k = F[2] " " int(F[1]/60)
+        if (!(k in seen)) { seen[k]=1; if (F[1]+0 >= now-86400) am[F[2]]++ }
+      }
+      next
+    }
+    END {
+      n=split(ENVIRON["TARGETS"], T, " "); out=""
+      for (i=1;i<=n;i++) {
+        p=T[i]; u=uidc[p]; inst=0; g=0; r4=0; r6=0; cp=0; cb=0; ap=0; ab=0; lt=0; amn=0
+        if (p in uidc) inst=1
+        if (u != "" && u ~ /^[0-9]+$/) {
+          if (u+0 < guardmin) g=1
+          if (u in s4) { r4=1; cp+=s4[u]+0; cb+=s4b[u]+0 }
+          if (u in s6) { r6=1; cp+=s6[u]+0; cb+=s6b[u]+0 }
+          if (u in acc) { ap=acc[u]+0; ab=accb[u]+0 }
+          if (u in last) lt=last[u]+0
+          if (u in am) amn=am[u]+0
+        }
+        out = out (i>1?",":"") "{\"pkg\":\"" p "\",\"uid\":\"" u "\",\"installed\":" inst ",\"guard\":" g ",\"rule4\":" r4 ",\"rule6\":" r6 ",\"cur_pkts\":" cp ",\"cur_bytes\":" cb ",\"acc_pkts\":" ap ",\"acc_bytes\":" ab ",\"last_t\":" lt ",\"active_min\":" amn "}"
+      }
+      printf "%s", out
+    }
+  ' "$MODDIR/stats/uids" "$TOTALS" "$SNAP4" "$SNAP6" "$SAMPLES" 2>/dev/null)
+
+  rm -f "$SNAP4" "$SNAP6" 2>/dev/null
   miss_bad=0
   [ "$HEALTH_MISSING" != "0" ] && [ -n "$HEALTH_MISSING" ] && miss_bad=$(( NOW - HEALTH_MISSING ))
   [ "$miss_bad" -lt 0 ] && miss_bad=0
