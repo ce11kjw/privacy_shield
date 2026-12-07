@@ -1,6 +1,9 @@
 #!/system/bin/sh
-# ===== 卸载恢复：防火墙规则与 hosts 重启自动清除，这里负责恢复 appops =====
-# uninstall.sh 在开机早期执行，此时 cmd 服务未就绪，故后台等待开机完成后再重置
+# ===== 卸载恢复 =====
+# 开机早期 cmd 服务未就绪，这里后台等到开机完成再处理：
+#   1) 解绑域名层 hosts
+#   2) 清掉本模块建立的 iptables 规则（按实际存在的规则逐条删）
+#   3) 重置 appops
 
 nohup sh -c '
   i=0
@@ -9,11 +12,34 @@ nohup sh -c '
     i=$((i + 1))
   done
   sleep 5
+
+  if mount 2>/dev/null | grep -q "privacy_shield/hosts.block"; then
+    umount /system/etc/hosts 2>/dev/null
+  fi
+
   for pkg in \
     com.miui.guardprovider \
     com.mobiletools.systemhelper \
-    com.qualcomm.qti.services.systemhelper
+    com.miui.analytics \
+    com.miui.powerinsight \
+    com.xiaomi.metoknlp \
+    com.miui.securityadd \
+    com.miui.cloudbackup
   do
+    u=$(dumpsys package "$pkg" 2>/dev/null | grep -m1 "userId=" | sed "s/.*userId=\([0-9]*\).*/\1/")
+    case "$u" in ""|*[!0-9]*) ;; *)
+      while :; do
+        s=$(iptables -S OUTPUT 2>/dev/null | grep -m1 -- "--uid-owner $u" | sed "s/^-A OUTPUT //")
+        [ -z "$s" ] && break
+        iptables -D OUTPUT $s 2>/dev/null || break
+      done
+      while :; do
+        s=$(ip6tables -S OUTPUT 2>/dev/null | grep -m1 -- "--uid-owner $u" | sed "s/^-A OUTPUT //")
+        [ -z "$s" ] && break
+        ip6tables -D OUTPUT $s 2>/dev/null || break
+      done
+      ;;
+    esac
     cmd appops reset "$pkg" 2>/dev/null
   done
 ' >/dev/null 2>&1 &
