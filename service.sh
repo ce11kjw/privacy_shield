@@ -200,6 +200,9 @@ fast_check() {
   health_write
 }
 
+PS_UID_NO_CACHE=1    # 服务自己刷新缓存，必须读真实值
+export PS_UID_NO_CACHE
+
 wait_boot
 stats_init
 ps_fw_detect
