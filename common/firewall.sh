@@ -163,15 +163,75 @@ ps_clean_uid() {
   done
 }
 
-ps_restrict_appops() {
-  pkg=$1
+# appops / 定位 / 禁用 三组都要能"双向"：开了能生效，关了要能收回来。
+# 只设不撤是热重载最大的坑 —— 面板上拨回去，实际限制还挂着，只能重启才恢复。
+ps_appops_restrict() {
   for op in QUERY_ALL_PACKAGES GET_USAGE_STATS READ_PHONE_STATE; do
-    cmd appops set "$pkg" "$op" ignore 2>/dev/null
+    cmd appops set "$1" "$op" ignore 2>/dev/null
   done
-  if [ "$RESTRICT_LOCATION" = "1" ]; then
-    cmd appops set "$pkg" FINE_LOCATION ignore 2>/dev/null
-    cmd appops set "$pkg" COARSE_LOCATION ignore 2>/dev/null
+}
+
+ps_appops_restore() {
+  for op in QUERY_ALL_PACKAGES GET_USAGE_STATS READ_PHONE_STATE; do
+    cmd appops set "$1" "$op" default 2>/dev/null
+  done
+}
+
+ps_location_restrict() {
+  cmd appops set "$1" FINE_LOCATION ignore 2>/dev/null
+  cmd appops set "$1" COARSE_LOCATION ignore 2>/dev/null
+}
+
+ps_location_restore() {
+  cmd appops set "$1" FINE_LOCATION default 2>/dev/null
+  cmd appops set "$1" COARSE_LOCATION default 2>/dev/null
+}
+
+# 兼容旧调用：采集限制 + （按 RESTRICT_LOCATION）定位
+ps_restrict_appops() {
+  ps_appops_restrict "$1"
+  [ "$RESTRICT_LOCATION" = "1" ] && ps_location_restrict "$1"
+}
+
+# 谁被我们禁过，要记住 —— 否则关掉激进模式时不敢乱 pm enable，
+# 会把用户自己手动禁用的包一起打开。
+PS_DIS_FILE() { echo "${STATS_DIR:-$MODDIR/stats}/disabled"; }
+ps_disabled_mark() {
+  f=$(PS_DIS_FILE); mkdir -p "${f%/*}" 2>/dev/null
+  grep -qxF "$1" "$f" 2>/dev/null || echo "$1" >> "$f"
+}
+ps_disabled_has() { grep -qxF "$1" "$(PS_DIS_FILE)" 2>/dev/null; }
+ps_disabled_unmark() {
+  f=$(PS_DIS_FILE); [ -f "$f" ] || return 0
+  grep -vxF "$1" "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f"
+}
+
+# 按当前配置把一个目标对齐到"应有的状态"（幂等，可反复调用）
+ps_apply_one() {
+  pkg=$1
+  uid=$(ps_get_uid "$pkg")
+  case "$uid" in ''|*[!0-9]*) return 4 ;; esac
+
+  if [ "$RESTRICT_APPOPS" = "1" ]; then ps_appops_restrict "$pkg"; else ps_appops_restore "$pkg"; fi
+  if [ "$RESTRICT_LOCATION" = "1" ]; then ps_location_restrict "$pkg"; else ps_location_restore "$pkg"; fi
+
+  if [ "$HARD_DISABLE" = "1" ]; then
+    pm disable-user --user 0 "$pkg" >/dev/null 2>&1 && ps_disabled_mark "$pkg"
+  elif ps_disabled_has "$pkg"; then
+    pm enable --user 0 "$pkg" >/dev/null 2>&1 && ps_disabled_unmark "$pkg"
   fi
+
+  if [ "$PS_FW" != "none" ]; then
+    ps_block_uid "$uid"
+    rc=$?
+    case "$rc" in
+      0) ps_log "已拦截: $pkg (uid=$uid)" ;;
+      1) ps_log "拦截失败: $pkg (uid=$uid)" ;;
+      3) ps_log "跳过(共享系统UID): $pkg (uid=$uid)" ;;
+    esac
+    return $rc
+  fi
+  return 4
 }
 
 # 域名层：hosts 片段 + bind（检测到已被其他模块接管就跳过）

@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # ===== 隐私护盾 - WebUI 后端 API v3 =====
-# api.sh status | series [24h|7d|30d] | events | export | set k v | add pkg | remove pkg | reload | rules | logs
+# api.sh status | series [24h|7d|30d] | events | export | set k v | add pkg | remove pkg | apply | reload | rules | logs
 
 MODDIR=${0%/*}
 MODDIR=${MODDIR%/common}
@@ -14,6 +14,7 @@ HEALTH="$STATS_DIR/health"
 SAMPLES="$STATS_DIR/samples.csv"
 TOTALS="$STATS_DIR/totals"
 SINCE="$STATS_DIR/since"
+UIDS="$STATS_DIR/uids"
 
 GUARD_UID_MIN=10000
 
@@ -268,6 +269,66 @@ cmd_remove() {
   echo "{\"ok\":true,\"msg\":\"已移除 $pkg 并清除其拦截规则\"}"
 }
 
+# ===== 热重载：不重启手机、也不重启守护进程 =====
+# 面板上每拨一个开关都调它。原则：能在用户态对齐的，就不该让用户去重启。
+#   · 规则：按 TARGET_PACKAGES 重建，退役目标连带清掉
+#   · appops / 定位：双向（开了设，关了还原成 default）
+#   · 激进禁用：只恢复"我们禁过的"，不碰用户手动禁用的包
+#   · 域名层：enabled=1 重建并挂载，=0 卸载（dg_mount 内部双向）
+#   · 观察进程：跟着 observe 开关起停
+cmd_apply() {
+  # dash 不接受 "cmd || func() {...}" 这种写法，用 if 包一层（CI 上是 sh -n = dash）
+  if ! command -v ps_log >/dev/null 2>&1; then
+    ps_log() { /system/bin/log -t PrivacyShield "$1" 2>/dev/null; }
+  fi
+
+  ps_fw_detect >/dev/null 2>&1
+
+  # 1) 域名层
+  if [ -f "$MODDIR/common/domains.sh" ]; then
+    . "$MODDIR/common/domains.sh" 2>/dev/null
+    . "$MODDIR/common/dnsobs.sh" 2>/dev/null
+    dg_init 2>/dev/null
+    [ "$DOMAIN_BLOCK" = "1" ] && dg_build >/dev/null 2>&1
+    dg_mount >/dev/null 2>&1
+    if [ "$(dg_conf_get observe 1 2>/dev/null)" = "1" ]; then
+      dnsobs_start >/dev/null 2>&1
+    else
+      dnsobs_stop >/dev/null 2>&1
+    fi
+  fi
+
+  # 2) 在册目标：规则 / appops / 定位 / 禁用 全部对齐
+  ok=0; fail=0
+  for pkg in $TARGET_PACKAGES; do
+    pm path "$pkg" >/dev/null 2>&1 || continue
+    ps_apply_one "$pkg" >/dev/null 2>&1
+    case $? in
+      0) ok=$((ok + 1)) ;;
+      1) fail=$((fail + 1)) ;;
+    esac
+  done
+
+  # 3) 已从配置里删掉的目标：规则回滚 + 禁用状态恢复
+  if [ -f "$UIDS" ]; then
+    while read -r _p _u; do
+      [ -z "$_p" ] && continue
+      if ! printf '%s\n' $TARGET_PACKAGES | grep -qxF "$_p"; then
+        ps_clean_uid "$_u"
+        if ps_disabled_has "$_p"; then
+          pm enable --user 0 "$_p" >/dev/null 2>&1 && ps_disabled_unmark "$_p"
+          ps_log "已恢复被移除目标的启用状态: $_p"
+        fi
+      fi
+    done < "$UIDS"
+  fi
+
+  msg="已热重载：${ok} 个目标生效"
+  [ "$fail" -gt 0 ] && msg="$msg，${fail} 个失败"
+  [ "$DOMAIN_BLOCK" = "1" ] && msg="$msg，hosts 已挂载"
+  printf '{"ok":true,"msg":"%s"}\n' "$(jesc "$msg")"
+}
+
 cmd_rules() {
   echo "===== iptables OUTPUT ====="
   iptables -L OUTPUT -n -v --line-numbers 2>&1 | grep -E 'REJECT|UID match|Chain OUTPUT'
@@ -289,10 +350,11 @@ case "$1" in
   set)    shift; cmd_set "$@" ;;
   add)    cmd_add "$2" ;;
   remove) cmd_remove "$2" ;;
+  apply)  cmd_apply ;;
   reload) do_reload; echo '{"ok":true,"msg":"服务已重载"}' ;;
   rules)  cmd_rules ;;
   logs)   cmd_logs ;;
   domain) ps_domain_json ;;
   dom)    shift; sh "$MODDIR/common/domapi.sh" "$@" ;;
-  *) echo '{"ok":false,"msg":"用法: api.sh status|series [24h|7d|30d]|events|export|set|add|remove|reload|rules|logs"}' ;;
+  *) echo '{"ok":false,"msg":"用法: api.sh status|series [24h|7d|30d]|events|export|set|add|remove|apply|reload|rules|logs"}' ;;
 esac

@@ -383,17 +383,22 @@
 
   <div class="sect">数据</div>
   <div class="card">
-    <div class="row2" onclick="doExport()" style="cursor:pointer">
+    <div class="row2" id="rowExport" style="cursor:pointer">
       <div class="k"><div class="n">导出采样 CSV</div><div class="d" id="exportHint">写到 /sdcard/Download/</div></div>
       <div class="badge mut">导出</div>
     </div>
     <div class="div"></div>
-    <div class="row2" onclick="doReload()" style="cursor:pointer">
-      <div class="k"><div class="n">重载服务</div><div class="d">重启守护进程，不影响已生效规则</div></div>
+    <div class="row2" id="rowApply" style="cursor:pointer">
+      <div class="k"><div class="n">立即应用（热重载）</div><div class="d">不重启手机、也不重启守护：规则 / appops / 禁用 / hosts 全部对齐</div></div>
+      <div class="badge ok">应用</div>
+    </div>
+    <div class="div"></div>
+    <div class="row2" id="rowReload" style="cursor:pointer">
+      <div class="k"><div class="n">重载服务</div><div class="d">重启守护进程，会短暂中断自愈</div></div>
       <div class="badge mut">执行</div>
     </div>
     <div class="div"></div>
-    <div class="row2" onclick="doReset()" style="cursor:pointer">
+    <div class="row2" id="rowReset" style="cursor:pointer">
       <div class="k"><div class="n" style="color:var(--err)">恢复默认设置</div><div class="d">不改目标列表，只把开关与间隔复位</div></div>
       <div class="badge err">慎重</div>
     </div>
@@ -448,17 +453,17 @@
 
   <div class="sect">维护</div>
   <div class="card">
-    <div class="row2" onclick="showRules()" style="cursor:pointer">
+    <div class="row2" id="rowRules" style="cursor:pointer">
       <div class="k"><div class="n">查看规则</div><div class="d">iptables / ip6tables / hosts 挂载</div></div>
       <div class="badge mut">查看</div>
     </div>
     <div class="div"></div>
-    <div class="row2" onclick="showLogs()" style="cursor:pointer">
+    <div class="row2" id="rowLogs" style="cursor:pointer">
       <div class="k"><div class="n">查看日志</div><div class="d">logcat -s PrivacyShield 最近 40 行</div></div>
       <div class="badge mut">查看</div>
     </div>
     <div class="div"></div>
-    <div class="row2" onclick="openWelcome()" style="cursor:pointer">
+    <div class="row2" id="rowWelcome" style="cursor:pointer">
       <div class="k"><div class="n">重看欢迎页</div><div class="d">首次进入时的三条说明</div></div>
       <div class="badge mut">打开</div>
     </div>
@@ -991,6 +996,24 @@
     act("remove", [pkg], "已移除 " + pkg);
   });
 
+  /** 热重载：把当前配置对齐到实际状态，全程不重启手机 */
+  function applyNow(quiet){
+    if (!window.ksu){ if (!quiet) toast("预览模式：需在模块管理器内打开"); return Promise.resolve(); }
+    return api("apply").then(function(r){
+      if (!quiet) toast((r && r.msg) || "已应用");
+      return refreshAll(true);
+    }).catch(function(e){
+      if (!quiet) toast("应用失败：" + e.message, true);
+    });
+  }
+  document.getElementById("rowApply").onclick = function(){ applyNow(false); };
+  document.getElementById("rowExport").onclick = function(){ doExport(); };
+  document.getElementById("rowReload").onclick = function(){ doReload(); };
+  document.getElementById("rowReset").onclick = function(){ doReset(); };
+  document.getElementById("rowRules").onclick = function(){ showRules(); };
+  document.getElementById("rowLogs").onclick = function(){ showLogs(); };
+  document.getElementById("rowWelcome").onclick = function(){ openWelcome(); };
+
   function doExport(){
     api("export").then(function(r){
       if (r && r.ok === false){ toast(r.msg || "导出失败", true); return; }
@@ -1074,12 +1097,12 @@
   }
   el("swDom").onclick = function(){
     var v = (state.dom && state.dom.engine && state.dom.engine.enabled == 1) ? 0 : 1;
-    domapi("toggle", [String(v)]).then(function(r){ toast((r && r.msg) || "已切换"); loadDoms(); })
+    domapi("toggle", [String(v)]).then(function(r){ toast((r && r.msg) || "已切换"); return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   el("swObs").onclick = function(){
     var v = (state.dom && state.dom.observe && state.dom.observe.enabled == 1) ? 0 : 1;
-    domapi("observe", [String(v)]).then(function(r){ toast((r && r.msg) || "已切换"); loadDoms(); })
+    domapi("observe", [String(v)]).then(function(r){ toast((r && r.msg) || "已切换"); return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   el("domUpdateBtn").onclick = function(){
@@ -1088,37 +1111,37 @@
       .catch(function(e){ toast("更新失败：" + e.message, true); });
   };
   el("domRebuildBtn").onclick = function(){
-    domapi("rebuild").then(function(){ toast("hosts 已重建"); refreshAll(true); })
+    domapi("rebuild").then(function(){ toast("hosts 已重建"); return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   function domInputVal(){ return el("domInput").value.trim(); }
   el("domBlockBtn").onclick = function(){
     var v = domInputVal(); if (!v){ toast("请输入域名", true); return; }
-    domapi("block", [v]).then(function(){ toast("已封禁 " + v); el("domInput").value = ""; refreshAll(true); })
+    domapi("block", [v]).then(function(){ toast("已封禁 " + v); el("domInput").value = ""; return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   el("domAllowBtn").onclick = function(){
     var v = domInputVal(); if (!v){ toast("请输入域名", true); return; }
-    domapi("allow", [v]).then(function(){ toast("已放行 " + v); el("domInput").value = ""; refreshAll(true); })
+    domapi("allow", [v]).then(function(){ toast("已放行 " + v); el("domInput").value = ""; return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   el("domUnblockBtn").onclick = function(){
     var v = domInputVal(); if (!v){ toast("请输入域名", true); return; }
-    domapi("unblock", [v]).then(function(){ toast("已解除 " + v); el("domInput").value = ""; refreshAll(true); })
+    domapi("unblock", [v]).then(function(){ toast("已解除 " + v); el("domInput").value = ""; return applyNow(true); })
       .catch(function(e){ toast("失败：" + e.message, true); });
   };
   document.addEventListener("click", function(e){
     var b = e.target.closest && e.target.closest("button[data-src]");
     if (b){
       var id = b.dataset.src, en = b.dataset.en == "1" ? 0 : 1;
-      domapi("togglesrc", [id, String(en)]).then(function(){ refreshAll(true); })
+      domapi("togglesrc", [id, String(en)]).then(function(){ return applyNow(true); })
         .catch(function(err){ toast("失败：" + err.message, true); });
       return;
     }
     var blk = e.target.closest && e.target.closest("button[data-block]");
     if (blk){
       var d = blk.dataset.block;
-      domapi("block", [d]).then(function(){ toast("已封禁 " + d); refreshAll(true); })
+      domapi("block", [d]).then(function(){ toast("已封禁 " + d); return applyNow(true); })
         .catch(function(err){ toast("失败：" + err.message, true); });
     }
   });

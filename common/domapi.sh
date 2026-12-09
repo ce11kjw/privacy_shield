@@ -59,7 +59,9 @@ case "$cmd" in
     v="${1:-0}"
     dg_conf_set enabled "$v"
     dg_build >/dev/null 2>&1
-    d_ok "域名层已$([ "$v" = "1" ] && echo 启用 || echo 关闭)"
+    # 热生效：开启要立刻挂载，关闭要立刻卸载（dg_mount 内部双向处理）
+    dg_mount >/dev/null 2>&1
+    d_ok "域名层已$([ "$v" = "1" ] && echo 启用 || echo 关闭)并即时生效"
     ;;
   observe)
     v="${1:-0}"
@@ -68,7 +70,8 @@ case "$cmd" in
     ;;
   rebuild)
     dg_build >/dev/null 2>&1
-    d_ok "hosts 已重建"
+    dg_mount >/dev/null 2>&1
+    d_ok "hosts 已重建并重新挂载"
     ;;
   recent)
     n="${1:-30}"

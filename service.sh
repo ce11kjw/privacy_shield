@@ -152,22 +152,11 @@ apply_full() {
     case "$uid" in ''|*[!0-9]*) ps_log "无法获取UID: $pkg"; continue ;; esac
     echo "$pkg $uid" >> "$UIDS.new"
 
-    if [ "$PS_FW" != "none" ]; then
-      ps_block_uid "$uid"
-      rc=$?
-      if [ "$rc" = "0" ]; then
-        add_count
-        ps_log "已拦截: $pkg (uid=$uid)"
-      elif [ "$rc" = "1" ]; then
-        ps_log "拦截失败: $pkg (uid=$uid)"; missing=1
-      elif [ "$rc" = "3" ]; then
-        ps_log "跳过(共享系统UID): $pkg (uid=$uid)"
-      fi
-    fi
-    [ "$RESTRICT_APPOPS" = "1" ] && ps_restrict_appops "$pkg"
-    if [ "$HARD_DISABLE" = "1" ]; then
-      pm disable-user --user 0 "$pkg" >/dev/null 2>&1 && ps_log "已禁用: $pkg"
-    fi
+    # 规则 / appops / 定位 / 禁用 一次性对齐（双向，幂等）
+    ps_apply_one "$pkg"
+    rc=$?
+    [ "$rc" = "0" ] && add_count
+    [ "$rc" = "1" ] && missing=1
   done
   mv "$UIDS.new" "$UIDS" 2>/dev/null
   dg_mount >/dev/null 2>&1
