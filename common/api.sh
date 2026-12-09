@@ -228,7 +228,10 @@ cmd_set() {
     LAN_ALLOW|RESTRICT_APPOPS|RESTRICT_LOCATION|HARD_DISABLE|DOMAIN_BLOCK|COUNT_FROM_ZERO|GUARD_INTERVAL|FAST_CHECK_INTERVAL|ACTIVE_SAMPLE_INTERVAL|IDLE_SAMPLE_INTERVAL|ALERT_AFTER)
       case "$val" in ''|*[!0-9]*) echo '{"ok":false,"msg":"值必须是数字"}'; return 1 ;; esac ;;
     BLOCK_PORTS)
-      case "$val" in *[!0-9,]*) echo '{"ok":false,"msg":"端口格式：443,80 或留空"}'; return 1 ;; esac ;;
+      # 空值 = 恢复全协议拦截，必须允许；非空时只准数字与逗号
+      if [ -n "$val" ]; then
+        case "$val" in *[!0-9,]*) echo '{"ok":false,"msg":"端口格式：443,80 或留空"}'; return 1 ;; esac
+      fi ;;
     *) echo '{"ok":false,"msg":"非法配置项"}'; return 1 ;;
   esac
   sed -i "s|^$key=.*|$key=\"$val\"|" "$CFG" || { echo '{"ok":false,"msg":"写入失败"}'; return 1; }

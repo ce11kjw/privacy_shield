@@ -220,6 +220,19 @@ if true; then
 fi
 echo "$BLOCK_PORTS" > "$STATS_DIR/ports" 2>/dev/null
 
+# 退役目标：配置里已经不存在的包，把上一轮留下的 REJECT 一并清掉。
+# 面板的「移除」按钮自己会清，但手改 config.sh、升级覆盖配置这些路径不会 ——
+# 少了这一步，删掉的目标在 iptables 里会一直拦着，直到重启或卸载。
+if [ -f "$UIDS" ]; then
+  while read -r _rp _ru; do
+    [ -z "$_rp" ] && continue
+    if ! printf '%s\n' $TARGET_PACKAGES | grep -qxF "$_rp"; then
+      ps_clean_uid "$_ru"
+      ps_log "已清理退役目标: $_rp (uid=$_ru)"
+    fi
+  done < "$UIDS"
+fi
+
 LAST_OK=0; LAST_FIX=0; MISSING_SINCE=0
 dg_init
 dg_build >/dev/null 2>&1

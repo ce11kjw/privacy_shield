@@ -17,6 +17,7 @@ nohup sh -c '
     umount /system/etc/hosts 2>/dev/null
   fi
 
+  # 含 com.miui.cloudbackup：v1 曾把它当目标，这里留着是为了把老机器上的残留规则清干净
   for pkg in \
     com.miui.guardprovider \
     com.mobiletools.systemhelper \

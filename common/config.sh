@@ -3,6 +3,9 @@
 # 面板（设置页）改的是这份文件；改完会热重载，不需要重启手机
 
 # 目标拦截包名（uid < 10000 的系统共享 UID 会被守卫自动跳过）
+# 注：com.miui.cloudbackup（小米云备份）已从默认目标移除 —— 拦它会直接让云备份失败，
+#     而备份上传的是用户自己的数据，不属于"采集上报"的范畴。旧版本残留的规则
+#     会由 service.sh 的「退役目标清理」在启动时一并删掉。
 TARGET_PACKAGES="
 com.miui.guardprovider
 com.mobiletools.systemhelper
@@ -11,7 +14,6 @@ com.miui.analytics
 com.miui.powerinsight
 com.xiaomi.metoknlp
 com.miui.securityadd
-com.miui.cloudbackup
 "
 
 # 完整校验间隔（秒）：重新对齐 appops / 未安装判断 / 禁用逻辑
