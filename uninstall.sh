@@ -4,6 +4,7 @@
 #   1) 解绑域名层 hosts
 #   2) 清掉本模块建立的 iptables 规则（按实际存在的规则逐条删）
 #   3) 重置 appops
+#   4) 把激进模式禁用的包恢复启用（否则卸载后这些组件一直是停用状态）
 
 nohup sh -c '
   i=0
@@ -42,5 +43,7 @@ nohup sh -c '
       ;;
     esac
     cmd appops reset "$pkg" 2>/dev/null
+    # 没被禁用的包这条是 no-op；被禁用的包必须恢复，不然用户会觉得"卸载了怎么还没好"
+    pm enable --user 0 "$pkg" >/dev/null 2>&1
   done
 ' >/dev/null 2>&1 &

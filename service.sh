@@ -68,6 +68,8 @@ add_count() {
 }
 
 wait_boot() {
+  # 安装阶段由 activate.sh 拉起时系统已经起来了，不必再等开机完成后的稳定期
+  if [ "$PS_NO_WAIT" = "1" ]; then return 0; fi
   i=0
   while [ "$(getprop sys.boot_completed)" != "1" ] && [ $i -lt 120 ]; do
     sleep 1; i=$((i + 1))

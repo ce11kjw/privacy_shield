@@ -16,7 +16,7 @@ jobs:
 
       - name: 校验脚本语法
         run: |
-          for f in service.sh customize.sh uninstall.sh common/*.sh bin/xguard; do
+          for f in service.sh customize.sh uninstall.sh hotinstall.sh action.sh common/*.sh bin/xguard; do
             echo "== sh -n $f"
             sh -n "$f" || exit 1
           done
@@ -27,6 +27,7 @@ jobs:
           [ -z "$V" ] && V="dev-${GITHUB_SHA::7}"
           zip -r "PrivacyShield-v${V}.zip" \
             module.prop service.sh customize.sh uninstall.sh \
+            hotinstall.sh action.sh \
             common webroot bin -x "*.bak*"
           unzip -l "PrivacyShield-v${V}.zip"
           sha256sum "PrivacyShield-v${V}.zip" > "PrivacyShield-v${V}.zip.sha256"

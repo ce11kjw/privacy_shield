@@ -49,8 +49,9 @@
 
 设置页另有「立即应用（热重载）」，一次性把规则 / appops / 禁用 / hosts 全部对齐，不重启守护进程。
 
-唯一仍然需要重启的情况是**首次刷入模块**（Magisk 在开机时才挂载模块目录）。
-升级模块后如果新脚本没接管，点一次「重载服务」即可，不必重启手机。
+首次刷入、升级覆盖都不需要重启（见上面的安装章节）。
+只有一种情况要用手动入口：**管理器把安装器起的后台进程杀掉了** ——
+这时点模块卡片上的「执行」，或面板里的「立即应用（热重载）」，效果一样。
 
 ## 默认拦截目标
 
@@ -70,8 +71,17 @@
 
 ## 安装 / 卸载
 
-管理器刷入 zip，重启生效；升级覆盖即可（配置与规则保留）。
-卸载后重启：iptables 规则、appops、hosts 绑定、观察进程全部清除。
+管理器刷入 zip 即生效，**不需要重启手机**：
+
+| 管理器 | 生效方式 |
+|---|---|
+| KernelSU / APatch | 走官方热安装（`MODULE_HOT_INSTALL_REQUEST` + `MODULE_HOT_RUN_SCRIPT=hotinstall.sh`），管理器替换完模块目录后直接执行它，规则与守护进程一次到位 |
+| Magisk | 没有热安装接口：`customize.sh` fork 一个脱离会话的进程，等最终目录就绪后执行 `common/activate.sh` |
+| 手动兜底 | 点模块卡片上的「执行」（`action.sh`），等价于重跑一次激活 |
+
+本模块不使用 `system/` 覆盖层，所有手段都是运行时状态（iptables、appops、`pm disable`、hosts 的 bind mount、守护进程），这是它能跳过重启的原因。
+
+卸载仍按管理器规则在下次开机时执行 `uninstall.sh`：iptables 规则、appops、hosts 绑定、观察进程、被本模块禁用的包全部恢复。
 
 ## 结构
 
@@ -82,7 +92,10 @@ common/domains.sh       域名引擎：订阅解析 / 合并 / hosts 生成 / �
 common/dnsobs.sh        观察进程管理
 common/dnsd.sh          观察脚本本体（tcpdump + 解析）
 common/domapi.sh        域名层 API
-common/api.sh           面板后端（status/series/events/export/dom…）
+common/api.sh           面板后端（status/series/events/export/apply/dom…）
+common/activate.sh      免重启激活：停旧守护 -> 对齐规则 -> 起新守护
+hotinstall.sh           KernelSU/APatch 热安装回调（MODULE_HOT_RUN_SCRIPT）
+action.sh               模块卡片「执行」按钮：手动激活兜底
 webroot/index.html      六页面板（Miuix 风格 · window.ksu.exec 桥）
 ```
 
