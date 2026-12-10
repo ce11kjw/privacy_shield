@@ -81,6 +81,15 @@
 
 本模块不使用 `system/` 覆盖层，所有手段都是运行时状态（iptables、appops、`pm disable`、hosts 的 bind mount、守护进程），这是它能跳过重启的原因。
 
+> **排障**：如果管理器把模块标成「被禁用 / 待更新或待卸载」，那是安装被中断后留下的标记
+> （`customize.sh` 在 `set -e` 下中途返回非 0 就会这样）。先看有什么区别：
+> `ls /data/adb/modules/privacy_shield/ | grep -E 'disable|update|remove'`。
+> 清标记再刷一次即可，不用重启手机：
+> ```
+> rm -f /data/adb/modules/privacy_shield/disable /data/adb/modules/privacy_shield/update
+> ```
+> 如果存在 `remove`（待卸载），重新刷入新版会覆盖它。
+
 卸载仍按管理器规则在下次开机时执行 `uninstall.sh`：iptables 规则、appops、hosts 绑定、观察进程、被本模块禁用的包全部恢复。
 
 ## 结构
