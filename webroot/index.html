@@ -543,7 +543,8 @@
 
   var state = {
     st:null, series:null, events:null, dom:null,
-    range:"24h", metric:"pkts", page:"p-home", filter:"", timer:null
+    range:"24h", metric:"pkts", page:"p-home", filter:"", timer:null,
+    busy:null, lastAt:0, domListsAt:0
   };
 
   var ACCENTS = [
@@ -705,6 +706,10 @@
     for (var j = 0; j < as.length; j++) as[j].classList.toggle("on", as[j].dataset.p === id);
     window.scrollTo(0, 0);
     if (id === "p-home") drawChart();
+    // 域名页的规则源/实时域名变化慢，60 秒内不重复拉
+    if (id === "p-domain" && (!state.domListsAt || Date.now() - state.domListsAt > 60000)) loadDomLists();
+    // 数据超过 15 秒才补一次，避免来回切页时反复打接口
+    if (Date.now() - state.lastAt > 15000) refreshAll();
   }
   el("dock").addEventListener("click", function(e){
     var a = e.target.closest && e.target.closest("a[data-p]"); if (!a) return;
@@ -952,15 +957,32 @@
     });
   }
 
-  function T(key, cur){
-    var next = cur == 1 ? 0 : 1;
-    if (key === "HARD_DISABLE" && next === 1 && !confirm("激进模式会直接禁用整个包，可能导致「设置-安全」页面异常。确定开启？")) return;
-    act("set", [key, next], "已保存");
+  /** 乐观更新：先把开关拨过去，请求失败再回滚 —— 等后端 1~2 秒才动，手感就是卡 */
+  function Tbtn(id, key, field){
+    if (!state.st) return;
+    var cur = state.st[field] == 1 ? 1 : 0;
+    var next = cur ? 0 : 1;
+    if (key === "HARD_DISABLE" && next === 1 &&
+        !confirm("激进模式会直接禁用整个包，可能导致「设置-安全」页面异常。确定开启？")) return;
+    setSw(id, next === 1);
+    state.st[field] = next;
+    api("set", [key, next]).then(function(r){
+      if (r && r.ok === false){
+        setSw(id, cur === 1); state.st[field] = cur;
+        toast(r.msg || "操作失败", true);
+        return;
+      }
+      toast("已保存");
+      refreshAll(true);
+    }).catch(function(e){
+      setSw(id, cur === 1); state.st[field] = cur;
+      toast("失败：" + e.message, true);
+    });
   }
-  el("swLan").onclick = function(){ if (state.st) T("LAN_ALLOW", state.st.lan_allow); };
-  el("swAppops").onclick = function(){ if (state.st) T("RESTRICT_APPOPS", state.st.restrict_appops); };
-  el("swLoc").onclick = function(){ if (state.st) T("RESTRICT_LOCATION", state.st.restrict_location); };
-  el("swHard").onclick = function(){ if (state.st) T("HARD_DISABLE", state.st.hard_disable); };
+  el("swLan").onclick = function(){ Tbtn("swLan", "LAN_ALLOW", "lan_allow"); };
+  el("swAppops").onclick = function(){ Tbtn("swAppops", "RESTRICT_APPOPS", "restrict_appops"); };
+  el("swLoc").onclick = function(){ Tbtn("swLoc", "RESTRICT_LOCATION", "restrict_location"); };
+  el("swHard").onclick = function(){ Tbtn("swHard", "HARD_DISABLE", "hard_disable"); };
 
   el("portSeg").addEventListener("click", function(e){
     var b = e.target.closest && e.target.closest("button[data-p]"); if (!b) return;
@@ -1086,13 +1108,17 @@
     });
     box.innerHTML = h.replace(/<div class="div" style="margin-left:0"><\/div>$/, "");
   }
+  function loadDomLists(){
+    state.domListsAt = Date.now();
+    return Promise.all([
+      domapi("sources").then(renderDomSources).catch(function(){}),
+      domapi("recent", ["12"]).then(renderDomRecent).catch(function(){})
+    ]);
+  }
   function loadDoms(){
     return domapi("status").then(function(d){
       renderDom(d);
-      return Promise.all([
-        domapi("sources").then(renderDomSources).catch(function(){}),
-        domapi("recent", ["12"]).then(renderDomRecent).catch(function(){})
-      ]);
+      return loadDomLists();
     }).catch(function(){});
   }
   el("swDom").onclick = function(){
@@ -1165,17 +1191,21 @@
       demo();
       return Promise.resolve();
     }
-    return Promise.all([
-      api("status").then(renderStatus),
-      loadSeries(),
-      api("events").then(renderEvents),
-      loadDoms()
-    ]).catch(function(e){
+    // 防重入：15 秒轮询和手动刷新可能撞在一起，串起来只会更慢
+    if (state.busy) return state.busy;
+    state.busy = api("dump", [state.range]).then(function(d){
+      if (d.status) renderStatus(d.status);
+      if (d.series){ state.series = d.series; drawChart(); }
+      if (d.events) renderEvents(d.events);
+      if (d.dom) renderDom(d.dom);
+      state.lastAt = Date.now();
+    }).catch(function(e){
       if (showErr) toast("读取失败：" + e.message, true);
       el("svcState").textContent = "读取失败";
       el("svcBadge").textContent = "错误";
       el("svcBadge").className = "badge err";
-    });
+    }).then(function(){ state.busy = null; });
+    return state.busy;
   }
 
   /* ───────── 示例数据（仅无 ksu 时） ───────── */
@@ -1251,10 +1281,19 @@
   buildSwatches();
   applyTheme();
   refreshAll();
-  state.timer = setInterval(function(){ if (!document.hidden) refreshAll(); }, 15000);
+  state.timer = setInterval(function(){
+    if (document.hidden) return;
+    if (state.page === "p-home" || state.page === "p-target") refreshAll();
+  }, 20000);
   document.addEventListener("visibilitychange", function(){
     if (document.hidden){ clearInterval(state.timer); state.timer = null; }
-    else if (!state.timer){ refreshAll(); state.timer = setInterval(function(){ refreshAll(); }, 15000); }
+    else if (!state.timer){
+      if (state.page === "p-home" || state.page === "p-target") refreshAll();
+      state.timer = setInterval(function(){
+        if (document.hidden) return;
+        if (state.page === "p-home" || state.page === "p-target") refreshAll();
+      }, 20000);
+    }
   });
   window.addEventListener("resize", drawChart);
 })();

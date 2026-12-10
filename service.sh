@@ -197,6 +197,7 @@ export PS_UID_NO_CACHE
 wait_boot
 stats_init
 ps_fw_detect
+echo "$PS_FW" > "$STATS_DIR/fw" 2>/dev/null
 ps_log "启动 pid=$$ 后端=$PS_FW 快检=${FAST_CHECK_INTERVAL}s 采样=${ACTIVE_SAMPLE_INTERVAL}/${IDLE_SAMPLE_INTERVAL}s"
 
 # 拦截范围（BLOCK_PORTS）变更时先清掉旧规则，避免新旧形态并存
