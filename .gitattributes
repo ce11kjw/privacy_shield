@@ -1,0 +1,4 @@
+# 模块里的 sh 脚本在 Android 上必须是 LF：CRLF 会让 /system/bin/sh 把 "fi\r" 当成未知命令。
+# autocrlf 只影响工作区，这里显式钉死，避免有人从 GUI 提交时带进 CRLF。
+* text=auto eol=lf
+*.sh text eol=lf
